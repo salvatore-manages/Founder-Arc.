@@ -4,17 +4,29 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { AppShell } from './components/AppShell';
 import { AuthLanding } from './components/AuthLanding';
+import { FloatingCompanion } from './components/FloatingCompanion';
 import { HomeDashboard } from './components/HomeDashboard';
 import { MemoView } from './components/MemoView';
 import { MoreView } from './components/MoreView';
 import { OnboardingSurvey } from './components/OnboardingSurvey';
 import { ActiveModalType, QuickActionModals } from './components/QuickActionModals';
-import { CURATED_AUTOMATION_GUIDES, CURATED_FOUNDER_TOOLS, WEEKDAYS } from './constants/founder';
+import {
+  CURATED_AUTOMATION_GUIDES,
+  CURATED_FOUNDER_TOOLS,
+  REMINDER_TONE_MESSAGES,
+  WEEKDAYS,
+} from './constants/founder';
 import { setAnalyticsConsent, trackEvent } from './lib/analytics';
 import { toFriendlyAuthError, toFriendlySaveError } from './lib/errorMessages';
+import {
+  isInsideQuietHours,
+  subscribeToWebPush,
+  unsubscribeFromWebPush,
+} from './lib/pushNotifications';
 import {
   clearLocalWorkspace,
   createEmptyWorkspace,
@@ -28,6 +40,7 @@ import {
   loadSupabaseWorkspace,
   persistAchievement,
   persistActivity,
+  persistCompanionProfile,
   persistGameScore,
   persistGoal,
   persistMemo,
@@ -42,6 +55,8 @@ import {
   AchievementRecord,
   ActivityRecord,
   AutomationGuideItem,
+  CompanionEventRecord,
+  CompanionProfile,
   DashboardPreference,
   FounderToolItem,
   GameKey,
@@ -54,12 +69,14 @@ import {
   PrimaryTab,
   PriorityLevel,
   ReminderRecord,
+  ReminderTone,
   StorageMode,
   UserGoal,
   WorkspaceData,
 } from './types/founder';
 import { extractFirstName, formatLocalDateKey } from './utils/founderLogic';
 import { buildPersonalizedReminderMessage } from './utils/insightsLogic';
+import { createDefaultCompanion } from './utils/petLogic';
 
 function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -87,6 +104,8 @@ export default function App() {
 
   const [toolsCatalog, setToolsCatalog] = useState<FounderToolItem[]>(CURATED_FOUNDER_TOOLS);
   const [guidesCatalog, setGuidesCatalog] = useState<AutomationGuideItem[]>(CURATED_AUTOMATION_GUIDES);
+  const [celebrateTrigger, setCelebrateTrigger] = useState(0);
+  const [celebrationMessage, setCelebrationMessage] = useState<string | null>(null);
 
   function notifySuccess(msg: string) {
     setFeedbackError(null);
@@ -94,6 +113,31 @@ export default function App() {
     window.setTimeout(() => {
       setFeedbackSuccess((curr) => (curr === msg ? null : curr));
     }, 2800);
+  }
+
+  function triggerCompanionCelebration(eventLabel: string, xpDelta: number, bubble: string) {
+    setCelebrationMessage(bubble);
+    setCelebrateTrigger((n) => n + 1);
+    setWorkspace((prev) => {
+      if (!prev) return prev;
+      const currentCompanion =
+        prev.preferences.companion ?? createDefaultCompanion(prev.preferences.petName);
+      const evt: CompanionEventRecord = {
+        id: makeId(),
+        label: eventLabel,
+        xpEarned: xpDelta,
+        createdAt: new Date().toISOString(),
+      };
+      const nextCompanion: CompanionProfile = {
+        ...currentCompanion,
+        recentEvents: [evt, ...currentCompanion.recentEvents].slice(0, 12),
+      };
+      const nextPrefs = { ...prev.preferences, companion: nextCompanion };
+      persistCompanionProfile(storageMode, prev.profile.id, nextCompanion, nextPrefs).catch(() => {
+        // Non-blocking decorative XP log sync
+      });
+      return { ...prev, preferences: nextPrefs };
+    });
   }
 
   // Sync privacy analytics consent flag (off by default)
@@ -121,7 +165,7 @@ export default function App() {
     };
   }, []);
 
-  // Reliable in-app reminder polling (checks every 30s while app is open)
+  // Reliable in-app reminder polling (checks every 30s while app is open, respects quiet hours & tone)
   useEffect(() => {
     if (!workspace || !workspace.onboarding.completed) return;
     const interval = window.setInterval(() => {
@@ -129,8 +173,20 @@ export default function App() {
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(now.getMinutes()).padStart(2, '0');
       const currentHHMM = `${hh}:${mm}`;
+      if (
+        isInsideQuietHours(
+          currentHHMM,
+          workspace.preferences.quietHoursStart,
+          workspace.preferences.quietHoursEnd
+        )
+      ) {
+        return;
+      }
+
       const todayKey = formatLocalDateKey(now);
       const dayShort = now.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
+      const tone = workspace.preferences.reminderTone || 'playful';
+      const tonePool = REMINDER_TONE_MESSAGES[tone];
 
       for (const rem of workspace.reminders) {
         if (!rem.enabled) continue;
@@ -140,7 +196,12 @@ export default function App() {
         if (firedRemindersRef.current.has(firedKey)) continue;
         firedRemindersRef.current.add(firedKey);
 
-        setInAppReminderToast(rem);
+        const playfulLine = tonePool[Math.floor(Math.random() * tonePool.length)];
+        const finalBody =
+          rem.message ||
+          `${playfulLine} ${buildPersonalizedReminderMessage(workspace.onboarding, workspace.goals)}`;
+
+        setInAppReminderToast({ ...rem, message: finalBody });
         if (
           workspace.preferences.browserNotificationsEnabled &&
           typeof window !== 'undefined' &&
@@ -148,7 +209,7 @@ export default function App() {
           Notification.permission === 'granted'
         ) {
           new Notification(rem.title, {
-            body: rem.message || buildPersonalizedReminderMessage(workspace.onboarding, workspace.goals),
+            body: finalBody,
           });
         }
       }
@@ -156,6 +217,26 @@ export default function App() {
 
     return () => window.clearInterval(interval);
   }, [workspace]);
+
+  // Honor PWA shortcut query params once workspace is ready
+  useEffect(() => {
+    if (!workspace || !workspace.onboarding.completed) return;
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    const sectionParam = params.get('section');
+    const actionParam = params.get('action');
+
+    if (tabParam === 'memo' || tabParam === 'home' || tabParam === 'more') {
+      setActiveTab(tabParam);
+    }
+    if (sectionParam === 'companion' || sectionParam === 'tools' || sectionParam === 'guides' || sectionParam === 'reminders') {
+      setActiveTab('more');
+      setMoreSection(sectionParam);
+    }
+    if (actionParam === 'new-activity') {
+      setActiveModal({ kind: 'activity', defaultDate: formatLocalDateKey(new Date()) });
+    }
+  }, [workspace?.profile.id, workspace?.onboarding.completed]);
 
   // Initial auth session hydration
   useEffect(() => {
@@ -269,6 +350,7 @@ export default function App() {
           try {
             const loaded = await loadSupabaseWorkspace(session.user);
             if (mounted) {
+              clearLocalWorkspace();
               setAuthError(null);
               setStorageMode('supabase');
               setWorkspace(loaded);
@@ -450,6 +532,11 @@ export default function App() {
     });
     notifySuccess(existing ? 'Activity updated.' : 'Activity added.');
     if (record.completed && !existing?.completed) {
+      triggerCompanionCelebration(
+        record.isMilestone ? `Milestone: ${record.title}` : `Completed: ${record.title}`,
+        record.isMilestone ? 45 : 20,
+        record.isMilestone ? 'Big milestone!' : 'Nice win!'
+      );
       trackEvent('activity_completed', {
         category: record.category,
         has_goal: Boolean(record.goalId),
@@ -473,6 +560,11 @@ export default function App() {
         : prev
     );
     if (updated.completed) {
+      triggerCompanionCelebration(
+        updated.isMilestone ? `Milestone: ${updated.title}` : `Completed: ${updated.title}`,
+        updated.isMilestone ? 45 : 20,
+        'Small W. Big plans.'
+      );
       trackEvent('activity_completed', {
         category: updated.category,
         has_goal: Boolean(updated.goalId),
@@ -489,7 +581,9 @@ export default function App() {
     setWorkspace((prev) =>
       prev ? { ...prev, activities: prev.activities.filter((a) => a.id !== id) } : prev
     );
-    deleteActivityRemote(storageMode, id).catch(() => {});
+    deleteActivityRemote(storageMode, id).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't delete this activity. Please try again."));
+    });
     notifySuccess('Activity removed.');
   }
 
@@ -555,9 +649,14 @@ export default function App() {
           }
         : prev
     );
-    persistGoal(storageMode, workspace.profile.id, updated).catch(() => {});
+    persistGoal(storageMode, workspace.profile.id, updated).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't update this goal. Please try again."));
+    });
     if (newAchievement) {
-      persistAchievement(storageMode, workspace.profile.id, newAchievement).catch(() => {});
+      persistAchievement(storageMode, workspace.profile.id, newAchievement).catch((err) => {
+        setFeedbackError(toFriendlySaveError(err, "We couldn't save this achievement. Please try again."));
+      });
+      triggerCompanionCelebration(`Goal met: ${target.title}`, 60, 'Goal crushed!');
       notifySuccess('Goal completed and added to achievements.');
     }
   }
@@ -567,7 +666,9 @@ export default function App() {
     setWorkspace((prev) =>
       prev ? { ...prev, goals: prev.goals.filter((g) => g.id !== id) } : prev
     );
-    deleteGoalRemote(storageMode, id).catch(() => {});
+    deleteGoalRemote(storageMode, id).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't delete this goal. Please try again."));
+    });
     notifySuccess('Goal removed.');
   }
 
@@ -588,6 +689,7 @@ export default function App() {
     setWorkspace((prev) =>
       prev ? { ...prev, achievements: [ach, ...prev.achievements] } : prev
     );
+    triggerCompanionCelebration(`Achievement: ${ach.title}`, 35, 'So proud of you!');
     notifySuccess('Achievement recorded.');
   }
 
@@ -640,6 +742,7 @@ export default function App() {
     });
     notifySuccess(existing ? 'Memo updated.' : 'Memo saved to your archive.');
     if (!existing) {
+      triggerCompanionCelebration(`Saved memo: ${finalMemo.title || 'New entry'}`, 12, 'Memory saved!');
       trackEvent('memo_created');
     }
   }
@@ -654,7 +757,9 @@ export default function App() {
         ? { ...prev, memos: prev.memos.map((m) => (m.id === memoId ? updated : m)) }
         : prev
     );
-    persistMemo(storageMode, workspace.profile.id, updated).catch(() => {});
+    persistMemo(storageMode, workspace.profile.id, updated).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't update this memo. Please try again."));
+    });
   }
 
   async function handleDeleteMemo(memo: MemoRecord) {
@@ -662,7 +767,9 @@ export default function App() {
     setWorkspace((prev) =>
       prev ? { ...prev, memos: prev.memos.filter((m) => m.id !== memo.id) } : prev
     );
-    await deleteMemoRemote(storageMode, memo).catch(() => {});
+    await deleteMemoRemote(storageMode, memo).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't delete this memo. Please try again."));
+    });
     notifySuccess('Memo deleted.');
   }
 
@@ -711,7 +818,9 @@ export default function App() {
         ? { ...prev, reminders: prev.reminders.map((r) => (r.id === id ? updated : r)) }
         : prev
     );
-    persistReminder(storageMode, workspace.profile.id, updated).catch(() => {});
+    persistReminder(storageMode, workspace.profile.id, updated).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't update this reminder. Please try again."));
+    });
   }
 
   function handleDeleteReminder(id: string) {
@@ -719,7 +828,9 @@ export default function App() {
     setWorkspace((prev) =>
       prev ? { ...prev, reminders: prev.reminders.filter((r) => r.id !== id) } : prev
     );
-    deleteReminderRemote(storageMode, id).catch(() => {});
+    deleteReminderRemote(storageMode, id).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't delete this reminder. Please try again."));
+    });
     notifySuccess('Reminder removed.');
   }
 
@@ -727,20 +838,45 @@ export default function App() {
     if (!workspace) return;
     const nextPrefs = { ...workspace.preferences, dailyReminderTime: hhmm };
     setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
-    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch(() => {});
+    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your reminder time. Please try again."));
+    });
+  }
+
+  function handleUpdateReminderSettings(patch: {
+    reminderTimezone?: string;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
+    reminderTone?: ReminderTone;
+  }) {
+    if (!workspace) return;
+    const nextPrefs = { ...workspace.preferences, ...patch };
+    setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
+    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your reminder settings. Please try again."));
+    });
   }
 
   async function handleToggleBrowserNotifications() {
     if (!workspace) return;
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    let enabled = !workspace.preferences.browserNotificationsEnabled;
-    if (enabled && Notification.permission !== 'granted') {
-      const result = await Notification.requestPermission();
-      enabled = result === 'granted';
+    const enabling = !workspace.preferences.browserNotificationsEnabled;
+    let enabled = enabling;
+    if (enabling) {
+      const result = await subscribeToWebPush(workspace.profile.id);
+      enabled = result.ok;
+      if (result.reason) {
+        if (result.ok) notifySuccess(result.reason);
+        else setFeedbackError(result.reason);
+      }
+    } else {
+      await unsubscribeFromWebPush();
+      notifySuccess('Device alerts turned off.');
     }
     const nextPrefs = { ...workspace.preferences, browserNotificationsEnabled: enabled };
     setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
-    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch(() => {});
+    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your notification preference. Please try again."));
+    });
   }
 
   async function handleSaveGameScore(payload: {
@@ -760,14 +896,18 @@ export default function App() {
       prev ? { ...prev, gameScores: [record, ...prev.gameScores] } : prev
     );
     trackEvent('game_played', { game_key: payload.gameKey });
-    await persistGameScore(storageMode, workspace.profile.id, record).catch(() => {});
+    await persistGameScore(storageMode, workspace.profile.id, record).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your game score. Please try again."));
+    });
   }
 
   function handleChangeRange(range: GraphRange) {
     if (!workspace) return;
     const nextPrefs = { ...workspace.preferences, activeGraphRange: range };
     setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
-    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch(() => {});
+    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your graph preference. Please try again."));
+    });
   }
 
   function handleChangeLayoutStyle(style: DashboardPreference) {
@@ -777,8 +917,12 @@ export default function App() {
     setWorkspace((prev) =>
       prev ? { ...prev, preferences: nextPrefs, onboarding: nextOnboarding } : prev
     );
-    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch(() => {});
-    persistOnboarding(storageMode, workspace.profile.id, nextOnboarding).catch(() => {});
+    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your layout preference. Please try again."));
+    });
+    persistOnboarding(storageMode, workspace.profile.id, nextOnboarding).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your layout preference. Please try again."));
+    });
   }
 
   function handleToggleBenchmarking() {
@@ -788,7 +932,9 @@ export default function App() {
       benchmarkingOptIn: !workspace.preferences.benchmarkingOptIn,
     };
     setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
-    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch(() => {});
+    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your benchmarking preference. Please try again."));
+    });
     notifySuccess(
       nextPrefs.benchmarkingOptIn
         ? 'Anonymous benchmarking opt-in saved.'
@@ -802,19 +948,48 @@ export default function App() {
     const nextPrefs = { ...workspace.preferences, analyticsConsent: nextConsent };
     setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
     setAnalyticsConsent(nextConsent);
-    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch(() => {});
+    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch((err) => {
+      setFeedbackError(toFriendlySaveError(err, "We couldn't save your privacy preference. Please try again."));
+    });
     notifySuccess(
       nextConsent ? 'Anonymous usage insights enabled.' : 'Anonymous usage insights turned off.'
+    );
+  }
+
+  function handleUpdateCompanion(nextCompanion: CompanionProfile) {
+    if (!workspace) return;
+    const nextPrefs = {
+      ...workspace.preferences,
+      petName: nextCompanion.name,
+      companion: nextCompanion,
+    };
+    setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
+    persistCompanionProfile(storageMode, workspace.profile.id, nextCompanion, nextPrefs).catch(
+      (err) => {
+        setFeedbackError(
+          toFriendlySaveError(err, "We couldn't save your companion changes. Please try again.")
+        );
+      }
     );
   }
 
   function handleRenamePet(name: string) {
     if (!workspace) return;
     const clean = name.trim().slice(0, 20) || 'Mochi';
-    const nextPrefs = { ...workspace.preferences, petName: clean };
-    setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
-    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch(() => {});
+    const currentCompanion =
+      workspace.preferences.companion ?? createDefaultCompanion(workspace.preferences.petName);
+    handleUpdateCompanion({ ...currentCompanion, name: clean });
     notifySuccess(`Companion renamed to ${clean}.`);
+  }
+
+  function handleCompanionInteract() {
+    if (!workspace) return;
+    const currentCompanion =
+      workspace.preferences.companion ?? createDefaultCompanion(workspace.preferences.petName);
+    const nextBonus = Math.min(100, (currentCompanion.interactionBonusXp || 0) + 2);
+    if (nextBonus !== currentCompanion.interactionBonusXp) {
+      handleUpdateCompanion({ ...currentCompanion, interactionBonusXp: nextBonus });
+    }
   }
 
   async function handleSignOut() {
@@ -832,8 +1007,8 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen bg-[#FAF8F4] flex flex-col items-center justify-center gap-3 text-[#575652]">
-        <Loader2 className="w-5 h-5 animate-spin text-[#4F4186]" aria-hidden="true" />
+      <div className="min-h-screen bg-[#F6F2EA] flex flex-col items-center justify-center gap-3 text-[#57544D]">
+        <Loader2 className="w-5 h-5 animate-spin text-[#E8835A]" aria-hidden="true" />
         <p className="text-sm font-medium">Loading FOUNDER ARC.</p>
       </div>
     );
@@ -863,134 +1038,172 @@ export default function App() {
     );
   }
 
+  const activeCompanion =
+    workspace.preferences.companion ?? createDefaultCompanion(workspace.preferences.petName);
+
   return (
-    <AppShell
-      activeTab={activeTab}
-      onSelectTab={(tab) => {
-        setActiveTab(tab);
-        if (tab === 'more') setMoreSection('hub');
-      }}
-      onQuickAddActivity={() =>
-        setActiveModal({ kind: 'activity', defaultDate: selectedDateKey })
-      }
-    >
-      {feedbackError && (
-        <div
-          role="alert"
-          className="mb-5 rounded-2xl bg-[#FBF2F0] border border-[#E7C6BF] px-4 py-3 text-sm text-[#7A2E20]"
-        >
-          {feedbackError}
-        </div>
-      )}
-
-      {feedbackSuccess && (
-        <div
-          role="status"
-          className="mb-5 rounded-2xl bg-[#E6F0E8] border border-[#C3DAC8] px-4 py-3 text-sm text-[#2D583A]"
-        >
-          {feedbackSuccess}
-        </div>
-      )}
-
-      {inAppReminderToast && (
-        <div
-          role="status"
-          className="mb-5 rounded-2xl bg-[#E6EFF8] border border-[#B4CCE4] px-4 py-3.5 flex items-start justify-between gap-4 text-sm text-[#1A1A1A]"
-        >
-          <div className="space-y-0.5">
-            <p className="font-semibold">{inAppReminderToast.title}</p>
-            <p className="text-xs text-[#2C5178]">
-              {inAppReminderToast.message ||
-                buildPersonalizedReminderMessage(workspace.onboarding, workspace.goals)}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setInAppReminderToast(null)}
-            className="text-xs font-medium text-[#2C5178] hover:underline shrink-0"
+    <MotionConfig reducedMotion={activeCompanion.reducedMotion ? 'always' : 'user'}>
+      <AppShell
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          if (tab === 'more') setMoreSection('hub');
+        }}
+        onQuickAddActivity={() =>
+          setActiveModal({ kind: 'activity', defaultDate: selectedDateKey })
+        }
+      >
+        {feedbackError && (
+          <div
+            role="alert"
+            className="mb-5 rounded-2xl bg-[#FBF2F0] border border-[#E7C6BF] px-4 py-3 text-sm text-[#7A2E20]"
           >
-            Dismiss
-          </button>
-        </div>
-      )}
+            {feedbackError}
+          </div>
+        )}
 
-      {activeTab === 'home' && (
-        <HomeDashboard
-          workspace={workspace}
-          selectedDateKey={selectedDateKey}
-          onSelectDateKey={setSelectedDateKey}
-          onChangeRange={handleChangeRange}
-          onOpenAddActivity={() =>
-            setActiveModal({ kind: 'activity', defaultDate: selectedDateKey })
-          }
-          onEditActivity={(act) =>
-            setActiveModal({ kind: 'activity', defaultDate: act.activityDate, editItem: act })
-          }
-          onOpenAddGoal={() => setActiveModal({ kind: 'goal' })}
-          onEditGoal={(goal) => setActiveModal({ kind: 'goal', editItem: goal })}
-          onOpenWriteMemo={() => setActiveTab('memo')}
-          onOpenAddAchievement={() => setActiveModal({ kind: 'achievement' })}
-          onOpenAddReminder={() => setActiveModal({ kind: 'reminder' })}
-          onEditReminder={(rem) => setActiveModal({ kind: 'reminder', editItem: rem })}
-          onNavigateMoreSection={(section) => {
-            if (section === 'tools') trackEvent('tool_directory_visited');
-            setMoreSection(section);
-            setActiveTab('more');
-          }}
-          onToggleActivity={handleToggleActivity}
-          onDeleteActivity={handleDeleteActivity}
-          onToggleGoal={handleToggleGoal}
-          onDeleteGoal={handleDeleteGoal}
-          onToggleReminder={handleToggleReminder}
-          onRenamePet={handleRenamePet}
+        {feedbackSuccess && (
+          <div
+            role="status"
+            className="mb-5 rounded-2xl bg-[#E4F0E6] border border-[#C3DAC8] px-4 py-3 text-sm text-[#1F4229]"
+          >
+            {feedbackSuccess}
+          </div>
+        )}
+
+        {inAppReminderToast && (
+          <div
+            role="status"
+            className="mb-5 rounded-2xl bg-[#E4EEF7] border border-[#B4CCE4] px-4 py-3.5 flex items-start justify-between gap-4 text-sm text-[#181715]"
+          >
+            <div className="space-y-0.5">
+              <p className="font-semibold">{inAppReminderToast.title}</p>
+              <p className="text-xs text-[#284D74]">
+                {inAppReminderToast.message ||
+                  buildPersonalizedReminderMessage(workspace.onboarding, workspace.goals)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setInAppReminderToast(null)}
+              className="text-xs font-medium text-[#284D74] hover:underline shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab === 'more' ? `more-${moreSection}` : activeTab}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {activeTab === 'home' && (
+              <HomeDashboard
+                workspace={workspace}
+                selectedDateKey={selectedDateKey}
+                onSelectDateKey={setSelectedDateKey}
+                onChangeRange={handleChangeRange}
+                onOpenAddActivity={() =>
+                  setActiveModal({ kind: 'activity', defaultDate: selectedDateKey })
+                }
+                onEditActivity={(act) =>
+                  setActiveModal({ kind: 'activity', defaultDate: act.activityDate, editItem: act })
+                }
+                onOpenAddGoal={() => setActiveModal({ kind: 'goal' })}
+                onEditGoal={(goal) => setActiveModal({ kind: 'goal', editItem: goal })}
+                onOpenWriteMemo={() => setActiveTab('memo')}
+                onOpenAddAchievement={() => setActiveModal({ kind: 'achievement' })}
+                onOpenAddReminder={() => setActiveModal({ kind: 'reminder' })}
+                onEditReminder={(rem) => setActiveModal({ kind: 'reminder', editItem: rem })}
+                onNavigateMoreSection={(section) => {
+                  if (section === 'tools') trackEvent('tool_directory_visited');
+                  setMoreSection(section);
+                  setActiveTab('more');
+                }}
+                onToggleActivity={handleToggleActivity}
+                onDeleteActivity={handleDeleteActivity}
+                onToggleGoal={handleToggleGoal}
+                onDeleteGoal={handleDeleteGoal}
+                onToggleReminder={handleToggleReminder}
+                onRenamePet={handleRenamePet}
+              />
+            )}
+
+            {activeTab === 'memo' && (
+              <MemoView
+                memos={workspace.memos}
+                onSaveMemo={handleSaveMemo}
+                onToggleFavorite={handleToggleFavoriteMemo}
+                onDeleteMemo={handleDeleteMemo}
+                onOpenAddAchievement={() => setActiveModal({ kind: 'achievement' })}
+              />
+            )}
+
+            {activeTab === 'more' && (
+              <MoreView
+                workspace={workspace}
+                activeSection={moreSection}
+                tools={toolsCatalog}
+                guides={guidesCatalog}
+                onSelectSection={(section) => {
+                  if (section === 'tools') trackEvent('tool_directory_visited');
+                  setMoreSection(section);
+                }}
+                onEditOnboarding={() => setEditingOnboarding(true)}
+                onChangeLayoutStyle={handleChangeLayoutStyle}
+                onUpdatePrimeTime={handleUpdatePrimeTime}
+                onUpdateReminderSettings={handleUpdateReminderSettings}
+                onUpdateCompanion={handleUpdateCompanion}
+                onToggleBrowserNotifications={handleToggleBrowserNotifications}
+                onToggleBenchmarking={handleToggleBenchmarking}
+                onToggleAnalyticsConsent={handleToggleAnalyticsConsent}
+                onOpenAddReminder={() => setActiveModal({ kind: 'reminder' })}
+                onEditReminder={(rem) => setActiveModal({ kind: 'reminder', editItem: rem })}
+                onToggleReminder={handleToggleReminder}
+                onDeleteReminder={handleDeleteReminder}
+                onSaveGameScore={handleSaveGameScore}
+                onSignOut={handleSignOut}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        <QuickActionModals
+          activeModal={activeModal}
+          goals={workspace.goals}
+          onboarding={workspace.onboarding}
+          onClose={() => setActiveModal(null)}
+          onSaveActivity={handleSaveActivity}
+          onSaveGoal={handleSaveGoal}
+          onSaveAchievement={handleSaveAchievement}
+          onSaveReminder={handleSaveReminder}
         />
-      )}
+      </AppShell>
 
-      {activeTab === 'memo' && (
-        <MemoView
-          memos={workspace.memos}
-          onSaveMemo={handleSaveMemo}
-          onToggleFavorite={handleToggleFavoriteMemo}
-          onDeleteMemo={handleDeleteMemo}
-          onOpenAddAchievement={() => setActiveModal({ kind: 'achievement' })}
-        />
-      )}
-
-      {activeTab === 'more' && (
-        <MoreView
-          workspace={workspace}
-          activeSection={moreSection}
-          tools={toolsCatalog}
-          guides={guidesCatalog}
-          onSelectSection={(section) => {
-            if (section === 'tools') trackEvent('tool_directory_visited');
-            setMoreSection(section);
-          }}
-          onEditOnboarding={() => setEditingOnboarding(true)}
-          onChangeLayoutStyle={handleChangeLayoutStyle}
-          onUpdatePrimeTime={handleUpdatePrimeTime}
-          onToggleBrowserNotifications={handleToggleBrowserNotifications}
-          onToggleBenchmarking={handleToggleBenchmarking}
-          onToggleAnalyticsConsent={handleToggleAnalyticsConsent}
-          onOpenAddReminder={() => setActiveModal({ kind: 'reminder' })}
-          onEditReminder={(rem) => setActiveModal({ kind: 'reminder', editItem: rem })}
-          onToggleReminder={handleToggleReminder}
-          onDeleteReminder={handleDeleteReminder}
-          onSaveGameScore={handleSaveGameScore}
-          onSignOut={handleSignOut}
-        />
-      )}
-
-      <QuickActionModals
-        activeModal={activeModal}
+      <FloatingCompanion
+        profile={activeCompanion}
+        activities={workspace.activities}
         goals={workspace.goals}
-        onboarding={workspace.onboarding}
-        onClose={() => setActiveModal(null)}
-        onSaveActivity={handleSaveActivity}
-        onSaveGoal={handleSaveGoal}
-        onSaveAchievement={handleSaveAchievement}
-        onSaveReminder={handleSaveReminder}
+        memos={workspace.memos}
+        achievements={workspace.achievements}
+        celebrateTrigger={celebrateTrigger}
+        celebrationMessage={celebrationMessage}
+        onInteract={handleCompanionInteract}
+        onTogglePause={() =>
+          handleUpdateCompanion({ ...activeCompanion, paused: !activeCompanion.paused })
+        }
+        onOpenCollection={() => {
+          setActiveTab('more');
+          setMoreSection('companion');
+        }}
+        onHideFloating={() =>
+          handleUpdateCompanion({ ...activeCompanion, floatingEnabled: false })
+        }
       />
-    </AppShell>
+    </MotionConfig>
   );
 }

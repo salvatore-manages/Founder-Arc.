@@ -5,29 +5,36 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-canvas: #faf8f4;
-  --color-cream: #f4f1ea;
+  /* Warm human editorial palette */
+  --color-canvas: #f6f2ea;
+  --color-paper: #fbf8f1;
   --color-surface: #ffffff;
-  --color-border-soft: #e6e2d9;
-  --color-ink: #1a1a1a;
-  --color-ink-muted: #575652;
-  --color-ink-subtle: #6e6d68;
+  --color-border-soft: #e2dbcf;
+  --color-border-ink: #cfc6b6;
+  --color-ink: #181715;
+  --color-ink-muted: #524f49;
+  --color-ink-subtle: #6d6961;
 
-  --color-lavender-soft: #ece8f8;
-  --color-lavender-mid: #b9aedb;
-  --color-lavender-ink: #4f4186;
+  /* Intentional characterful accents */
+  --color-lavender-soft: #ece7f8;
+  --color-lavender-mid: #b9aee0;
+  --color-lavender-ink: #4b3e7f;
 
-  --color-blue-soft: #e6eff8;
-  --color-blue-mid: #8fafd0;
-  --color-blue-ink: #2c5178;
+  --color-orange-soft: #fbe8da;
+  --color-orange-mid: #e89b6e;
+  --color-orange-ink: #96411c;
 
-  --color-sage-soft: #e6f0e8;
-  --color-sage-mid: #9ec0a7;
-  --color-sage-ink: #2d583a;
+  --color-blue-soft: #e4eef7;
+  --color-blue-mid: #8eb0d2;
+  --color-blue-ink: #274f78;
 
-  --color-sand-soft: #f4ecdd;
-  --color-sand-mid: #dfc8a2;
-  --color-sand-ink: #6e5329;
+  --color-sage-soft: #e4f0e6;
+  --color-sage-mid: #92bd9b;
+  --color-sage-ink: #275435;
+
+  --color-butter-soft: #fbf1cf;
+  --color-butter-mid: #e4c977;
+  --color-butter-ink: #6e5218;
 }
 
 @layer base {
@@ -37,6 +44,7 @@
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
   }
 
   h1,
@@ -44,6 +52,12 @@
   h3,
   .font-display {
     font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -55,10 +69,22 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
+/* Subtle warm sketch-paper dot field for open editorial zones */
+.paper-dots {
+  background-image: radial-gradient(rgba(24, 23, 21, 0.085) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Tactile indie zine sticker border */
+.ink-rule {
+  border-color: rgba(24, 23, 21, 0.12);
+}
+
+/* Restrained motion utilities */
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -67,15 +93,25 @@
 }
 
 .animate-fade-slide {
-  animation: fadeSlideUp 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Living Companion Creature Animations (GPU compositor-only) */
 @keyframes petFloat {
   0%, 100% {
     transform: translateY(0px) scale(1);
   }
   50% {
-    transform: translateY(-4px) scale(1.015);
+    transform: translateY(-3px) scale(1.015);
+  }
+}
+
+@keyframes petWalkBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(2deg);
   }
 }
 
@@ -84,10 +120,10 @@
     transform: translateY(0px) scale(1, 1);
   }
   35% {
-    transform: translateY(-7px) scale(0.98, 1.03);
+    transform: translateY(-8px) scale(0.97, 1.04);
   }
   65% {
-    transform: translateY(1px) scale(1.03, 0.97);
+    transform: translateY(1px) scale(1.04, 0.96);
   }
 }
 
@@ -96,44 +132,57 @@
     transform: scale(1, 1) translateY(1px);
   }
   50% {
-    transform: scale(1.02, 0.97) translateY(2px);
+    transform: scale(1.025, 0.96) translateY(2px);
   }
 }
 
-@keyframes petSpirit {
-  0%, 100% {
-    transform: translateY(0px);
-    opacity: 0.78;
+@keyframes petCelebrate {
+  0% {
+    transform: translateY(0px) scale(1) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-14px) scale(1.06, 0.94) rotate(-6deg);
   }
   50% {
-    transform: translateY(-5px);
-    opacity: 0.95;
+    transform: translateY(-2px) scale(0.96, 1.04) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-10px) scale(1.04, 0.96) rotate(6deg);
+  }
+  100% {
+    transform: translateY(0px) scale(1) rotate(0deg);
   }
 }
 
-@keyframes petPop {
-  0% {
-    transform: scale(1);
+@keyframes petTailWag {
+  0%, 100% {
+    transform: rotate(-10deg);
   }
-  40% {
-    transform: translateY(-10px) scale(1.08, 0.94);
+  50% {
+    transform: rotate(14deg);
   }
-  75% {
-    transform: translateY(0px) scale(0.96, 1.04);
+}
+
+@keyframes petEarTwitch {
+  0%, 84%, 100% {
+    transform: rotate(0deg);
   }
-  100% {
-    transform: scale(1);
+  89% {
+    transform: rotate(-9deg);
+  }
+  94% {
+    transform: rotate(4deg);
   }
 }
 
 @keyframes petSparkle {
   0%, 100% {
-    opacity: 0.25;
-    transform: scale(0.85);
+    opacity: 0.2;
+    transform: scale(0.8);
   }
   50% {
     opacity: 1;
-    transform: scale(1.1);
+    transform: scale(1.15);
   }
 }
 
@@ -142,12 +191,28 @@
     transform: scaleY(1);
   }
   96% {
-    transform: scaleY(0.12);
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes floatConfetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.8) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 0px), var(--dy, -48px)) scale(1.15) rotate(140deg);
   }
 }
 
 .pet-idle {
   animation: petFloat 3.4s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.pet-walk {
+  animation: petWalkBob 0.55s ease-in-out infinite;
   transform-origin: center bottom;
 }
 
@@ -161,13 +226,18 @@
   transform-origin: center bottom;
 }
 
-.pet-spirit {
-  animation: petSpirit 4.6s ease-in-out infinite;
-  transform-origin: center center;
+.pet-celebrate {
+  animation: petCelebrate 900ms cubic-bezier(0.22, 1, 0.36, 1) 2;
+  transform-origin: center bottom;
 }
 
-.pet-pop {
-  animation: petPop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+.pet-tail {
+  animation: petTailWag 1.3s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.pet-ear-twitch {
+  animation: petEarTwitch 5.2s ease-in-out infinite;
   transform-origin: center bottom;
 }
 
@@ -181,15 +251,25 @@
   transform-origin: center center;
 }
 
+.celebrate-burst {
+  animation: floatConfetti 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .animate-fade-slide,
   .pet-idle,
+  .pet-walk,
   .pet-thrive,
   .pet-sleep,
-  .pet-spirit,
-  .pet-pop,
+  .pet-celebrate,
+  .pet-tail,
+  .pet-ear-twitch,
   .pet-sparkle,
-  .pet-eye-blink {
+  .pet-eye-blink,
+  .celebrate-burst {
     animation: none;
   }
 }

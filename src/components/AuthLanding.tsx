@@ -4,6 +4,7 @@ import { APP_ASSETS } from '../constants/founder';
 import { trackEvent } from '../lib/analytics';
 import { toFriendlyAuthError } from '../lib/errorMessages';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { PWAInstallButton } from './PWAInstallBanner';
 import { SafeImage } from './SafeImage';
 
 interface AuthLandingProps {
@@ -115,6 +116,7 @@ export function AuthLanding({
           email: trimmedEmail,
           password,
           options: {
+            emailRedirectTo: window.location.origin,
             data: {
               full_name: fullName.trim(),
             },
@@ -151,16 +153,17 @@ export function AuthLanding({
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F1EA] text-[#1A1A1A] flex flex-col">
+    <div className="min-h-screen bg-[#F6F2EA] text-[#181715] flex flex-col paper-dots">
       <main className="flex-1 w-full max-w-6xl mx-auto px-5 py-8 sm:px-8 lg:py-12 flex items-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           <section className="lg:col-span-7 flex flex-col justify-between gap-6">
             <div className="space-y-4">
               <h1
-                className="font-display font-bold tracking-[-0.03em] text-[#1A1A1A] leading-[0.98]"
+                className="font-display font-bold tracking-[-0.035em] text-[#181715] leading-[0.98] inline-flex items-baseline gap-2"
                 style={{ fontSize: 'clamp(2.5rem, 5vw, 4.25rem)' }}
               >
-                FOUNDER ARC.
+                <span>FOUNDER ARC</span>
+                <span aria-hidden="true" className="w-3 h-3 rounded-full bg-[#E8835A] inline-block" />
               </h1>
               <p className="text-lg sm:text-xl text-[#4B4B48] max-w-xl leading-relaxed">
                 Build your days. Remember your journey.
@@ -187,7 +190,7 @@ export function AuthLanding({
           </section>
 
           <section className="lg:col-span-5 flex flex-col justify-center">
-            <div className="w-full bg-white rounded-3xl border border-[#E6E2D9] shadow-[0_2px_12px_rgba(26,26,26,0.03)] p-6 sm:p-8 space-y-6">
+            <div className="w-full bg-[#FBF8F1] rounded-[28px] border border-[#181715]/12 shadow-[0_12px_32px_rgba(24,23,21,0.05)] p-6 sm:p-8 space-y-6">
               <div className="space-y-1.5">
                 <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1A1A1A]">
                   {formMode === 'signin' ? 'Welcome back' : 'Start your arc'}
@@ -365,6 +368,9 @@ export function AuthLanding({
                   >
                     Preview workspace
                   </button>
+                </div>
+                <div className="pt-2">
+                  <PWAInstallButton />
                 </div>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
@@ -11,25 +11,32 @@ import {
   Gamepad2,
   History,
   LogOut,
+  Moon,
   Scale,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Wrench,
 } from 'lucide-react';
-import { DASHBOARD_PREFERENCE_OPTIONS } from '../constants/founder';
+import { DASHBOARD_PREFERENCE_OPTIONS, REMINDER_TONE_MESSAGES } from '../constants/founder';
 import {
   AutomationGuideItem,
+  CompanionProfile,
   DashboardPreference,
   FounderToolItem,
   GameKey,
   MoreSectionId,
   ReminderRecord,
+  ReminderTone,
   WorkspaceData,
 } from '../types/founder';
 import { formatTime12Hour } from '../utils/founderLogic';
+import { createDefaultCompanion } from '../utils/petLogic';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
+import { CompanionCollectionView } from './CompanionCollectionView';
 import { AutomationGuidesView, FounderToolsDirectory } from './DirectoryViews';
 import { GamesView } from './GamesView';
+import { PWAInstallButton } from './PWAInstallBanner';
 import { ReportsSection } from './ReportsSection';
 
 interface MoreViewProps {
@@ -41,6 +48,13 @@ interface MoreViewProps {
   onEditOnboarding: () => void;
   onChangeLayoutStyle: (style: DashboardPreference) => void;
   onUpdatePrimeTime: (hhmm: string) => void;
+  onUpdateReminderSettings: (patch: {
+    reminderTimezone?: string;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
+    reminderTone?: ReminderTone;
+  }) => void;
+  onUpdateCompanion: (next: CompanionProfile) => void;
   onToggleBrowserNotifications: () => Promise<void>;
   onToggleBenchmarking: () => void;
   onToggleAnalyticsConsent: () => void;
@@ -61,18 +75,113 @@ const SECTION_CARDS: {
   title: string;
   description: string;
   icon: typeof History;
+  tint: string;
 }[] = [
-  { id: 'analytics', title: 'Analytics', description: 'Consistency, goals, personal bests, and trends.', icon: BarChart3 },
-  { id: 'history', title: 'Activity History', description: 'Every recorded task, date, and status.', icon: History },
-  { id: 'weekly', title: 'Weekly Recap', description: 'Progress, categories, and week-over-week view.', icon: CalendarDays },
-  { id: 'monthly', title: 'Monthly Report', description: 'Activity, milestones, and goal progress.', icon: BarChart3 },
-  { id: 'yearly', title: 'Yearly Recap', description: 'Full-year summary from saved records.', icon: BarChart3 },
-  { id: 'comparison', title: 'Personal Comparison', description: 'Day, week, month, and year views.', icon: Scale },
-  { id: 'games', title: 'Games', description: 'Memory Match and Pattern Recognition.', icon: Gamepad2 },
-  { id: 'tools', title: 'Founder Tools', description: 'Curated resources across 12 categories.', icon: Wrench },
-  { id: 'guides', title: 'Automation Guides', description: 'Step-by-step workflows for builders.', icon: BookOpen },
-  { id: 'reminders', title: 'Reminders', description: 'Daily prime time and schedules.', icon: Bell },
-  { id: 'settings', title: 'Profile & Preferences', description: 'Survey answers, privacy, layout, export.', icon: SlidersHorizontal },
+  {
+    id: 'companion',
+    title: 'Companion',
+    description: 'Choose species, outfits, worlds, and break mode.',
+    icon: Sparkles,
+    tint: 'bg-[#FBE8DA]',
+  },
+  {
+    id: 'analytics',
+    title: 'Analytics',
+    description: 'Consistency, goals, personal bests, and trends.',
+    icon: BarChart3,
+    tint: 'bg-[#ECE7F8]',
+  },
+  {
+    id: 'tools',
+    title: 'Founder Tools',
+    description: '24 curated resources across 12 builder categories.',
+    icon: Wrench,
+    tint: 'bg-[#E4F0E6]',
+  },
+  {
+    id: 'guides',
+    title: 'Automation Guides',
+    description: 'Beginner, intermediate, and advanced workflows.',
+    icon: BookOpen,
+    tint: 'bg-[#E4EEF7]',
+  },
+  {
+    id: 'reminders',
+    title: 'Reminders',
+    description: 'Daily prime time, quiet hours, timezone, and tone.',
+    icon: Bell,
+    tint: 'bg-[#FBF1CF]',
+  },
+  {
+    id: 'games',
+    title: 'Focus Arcade',
+    description: 'Memory Match and Pattern Recognition resets.',
+    icon: Gamepad2,
+    tint: 'bg-[#FBE8DA]',
+  },
+  {
+    id: 'history',
+    title: 'Activity History',
+    description: 'Every recorded task, date, and completion status.',
+    icon: History,
+    tint: 'bg-[#EFECE4]',
+  },
+  {
+    id: 'weekly',
+    title: 'Weekly Recap',
+    description: 'Progress, categories, and week-over-week view.',
+    icon: CalendarDays,
+    tint: 'bg-[#E4F0E6]',
+  },
+  {
+    id: 'monthly',
+    title: 'Monthly Report',
+    description: 'Activity, milestones, and goal momentum.',
+    icon: BarChart3,
+    tint: 'bg-[#ECE7F8]',
+  },
+  {
+    id: 'yearly',
+    title: 'Yearly Recap',
+    description: 'Full-year summary from your saved records.',
+    icon: BarChart3,
+    tint: 'bg-[#FBF1CF]',
+  },
+  {
+    id: 'comparison',
+    title: 'Personal Comparison',
+    description: 'Compare your own day, week, month, and year.',
+    icon: Scale,
+    tint: 'bg-[#E4EEF7]',
+  },
+  {
+    id: 'settings',
+    title: 'Profile & Preferences',
+    description: 'Survey answers, privacy, install app, and export.',
+    icon: SlidersHorizontal,
+    tint: 'bg-[#EFECE4]',
+  },
+];
+
+const COMMON_TIMEZONES = [
+  'UTC',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Berlin',
+  'Europe/Paris',
+  'Asia/Kolkata',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+];
+
+const TONE_OPTIONS: { id: ReminderTone; label: string; note: string }[] = [
+  { id: 'playful', label: 'Playful', note: 'Warm Gen-Z founder nudges' },
+  { id: 'gentle', label: 'Gentle', note: 'Calm, low-pressure check-ins' },
+  { id: 'direct', label: 'Direct', note: 'Crisp and straight to the point' },
 ];
 
 export function MoreView({
@@ -84,6 +193,8 @@ export function MoreView({
   onEditOnboarding,
   onChangeLayoutStyle,
   onUpdatePrimeTime,
+  onUpdateReminderSettings,
+  onUpdateCompanion,
   onToggleBrowserNotifications,
   onToggleBenchmarking,
   onToggleAnalyticsConsent,
@@ -96,6 +207,26 @@ export function MoreView({
 }: MoreViewProps) {
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const { profile, onboarding, preferences, reminders, gameScores } = workspace;
+
+  const detectedTz = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+      return 'UTC';
+    }
+  }, []);
+
+  const timezoneOptions = useMemo(() => {
+    const set = new Set([detectedTz, ...COMMON_TIMEZONES]);
+    return Array.from(set);
+  }, [detectedTz]);
+
+  const activeTimezone = preferences.reminderTimezone || detectedTz;
+  const activeTone: ReminderTone = preferences.reminderTone || 'playful';
+  const companionProfile = useMemo(
+    () => preferences.companion ?? createDefaultCompanion(preferences.petName),
+    [preferences.companion, preferences.petName]
+  );
 
   function handleExportJson() {
     try {
@@ -143,21 +274,32 @@ export function MoreView({
 
   if (activeSection !== 'hub') {
     return (
-      <div className="space-y-6 animate-fade-slide">
-        <header className="space-y-2">
+      <div className="space-y-6">
+        <header className="space-y-2 pb-4 border-b border-[#181715]/12">
           <button
             type="button"
             onClick={() => onSelectSection('hub')}
-            className="min-h-[38px] px-2 -ml-2 rounded-lg text-sm font-medium text-[#575652] hover:text-[#1A1A1A] hover:bg-[#EFECE4] inline-flex items-center gap-1.5 transition-colors"
+            className="min-h-[36px] px-2 -ml-2 rounded-lg text-sm font-medium text-[#5D5A52] hover:text-[#181715] hover:bg-[#EFECE4] inline-flex items-center gap-1.5 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Back to More</span>
           </button>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#1A1A1A]">
+          <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-[#181715]">
             {currentMeta?.title}
           </h1>
-          <p className="text-sm text-[#575652]">{currentMeta?.description}</p>
+          <p className="text-sm text-[#4B4842]">{currentMeta?.description}</p>
         </header>
+
+        {activeSection === 'companion' && (
+          <CompanionCollectionView
+            profile={companionProfile}
+            activities={workspace.activities}
+            goals={workspace.goals}
+            memos={workspace.memos}
+            achievements={workspace.achievements}
+            onUpdateProfile={onUpdateCompanion}
+          />
+        )}
 
         {activeSection === 'analytics' && <AnalyticsDashboard workspace={workspace} />}
 
@@ -182,20 +324,20 @@ export function MoreView({
         {activeSection === 'guides' && <AutomationGuidesView guides={guides} />}
 
         {activeSection === 'reminders' && (
-          <div className="space-y-5 max-w-2xl">
-            <section className="bg-white rounded-3xl border border-[#E6E2D9] p-6 space-y-5">
+          <div className="space-y-6 max-w-2xl">
+            <section className="bg-[#FBF8F1] rounded-[28px] border border-[#181715]/10 p-6 space-y-6">
               <div className="space-y-1">
-                <h2 className="font-display text-lg font-semibold text-[#1A1A1A]">
-                  Daily prime time
+                <h2 className="font-display text-lg font-bold text-[#181715]">
+                  Daily prime time & alerts
                 </h2>
-                <p className="text-xs text-[#6E6D68]">
-                  Choose the calm window each day when you like to plan or reflect.
+                <p className="text-xs text-[#66625A]">
+                  Pick your daily check-in window, quiet hours, timezone, and reminder voice.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#DDD8CE] bg-[#FAF8F4]">
-                  <Clock className="w-4 h-4 text-[#4F4186]" aria-hidden="true" />
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#181715]/14 bg-white">
+                  <Clock className="w-4 h-4 text-[#4B3E7F]" aria-hidden="true" />
                   <label htmlFor="prime-time-input" className="sr-only">
                     Preferred daily prime time
                   </label>
@@ -204,50 +346,132 @@ export function MoreView({
                     type="time"
                     value={preferences.dailyReminderTime}
                     onChange={(e) => onUpdatePrimeTime(e.target.value)}
-                    className="bg-transparent font-mono text-sm font-medium text-[#1A1A1A] focus:outline-none tabular-nums"
+                    className="bg-transparent font-mono text-sm font-medium text-[#181715] focus:outline-none tabular-nums"
                   />
                 </div>
 
                 <button
                   type="button"
                   onClick={onToggleBrowserNotifications}
-                  className={`min-h-[42px] px-4 rounded-xl border text-xs font-medium transition-colors ${
+                  className={`min-h-[42px] px-4 rounded-xl border text-xs font-semibold transition-colors ${
                     preferences.browserNotificationsEnabled
-                      ? 'bg-[#E6F0E8] border-[#9EC0A7] text-[#2D583A]'
-                      : 'bg-white border-[#DDD8CE] text-[#1A1A1A] hover:bg-[#FAF8F4]'
+                      ? 'bg-[#E4F0E6] border-[#9EC0A7] text-[#1F4229]'
+                      : 'bg-white border-[#181715]/16 text-[#181715] hover:bg-[#EFECE4]'
                   }`}
                 >
                   {!notificationSupported
                     ? 'In-app reminders active'
                     : preferences.browserNotificationsEnabled
-                      ? 'Browser alerts enabled'
-                      : 'Enable browser alerts'}
+                      ? 'Device alerts enabled'
+                      : 'Enable device alerts'}
                 </button>
               </div>
-              <p className="text-xs text-[#6E6D68] leading-relaxed">
-                Reminders always appear inside the app while open. Background delivery when your
-                browser is closed requires push permissions on your device.
-              </p>
+
+              {/* Timezone & Quiet Hours */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#181715]/10">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="reminder-timezone"
+                    className="text-xs font-medium text-[#57544D]"
+                  >
+                    Timezone
+                  </label>
+                  <select
+                    id="reminder-timezone"
+                    value={activeTimezone}
+                    onChange={(e) => onUpdateReminderSettings({ reminderTimezone: e.target.value })}
+                    className="w-full min-h-[40px] px-3 rounded-xl border border-[#181715]/14 bg-white text-xs text-[#181715]"
+                  >
+                    {timezoneOptions.map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tz}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="quiet-hours-start"
+                    className="text-xs font-medium text-[#57544D] flex items-center gap-1"
+                  >
+                    <Moon className="w-3 h-3" aria-hidden="true" />
+                    <span>Quiet from</span>
+                  </label>
+                  <input
+                    id="quiet-hours-start"
+                    type="time"
+                    value={preferences.quietHoursStart || '22:00'}
+                    onChange={(e) => onUpdateReminderSettings({ quietHoursStart: e.target.value })}
+                    className="w-full min-h-[40px] px-3 rounded-xl border border-[#181715]/14 bg-white font-mono text-xs text-[#181715]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="quiet-hours-end"
+                    className="text-xs font-medium text-[#57544D]"
+                  >
+                    Quiet until
+                  </label>
+                  <input
+                    id="quiet-hours-end"
+                    type="time"
+                    value={preferences.quietHoursEnd || '07:00'}
+                    onChange={(e) => onUpdateReminderSettings({ quietHoursEnd: e.target.value })}
+                    className="w-full min-h-[40px] px-3 rounded-xl border border-[#181715]/14 bg-white font-mono text-xs text-[#181715]"
+                  />
+                </div>
+              </div>
+
+              {/* Reminder Tone Selector */}
+              <div className="space-y-3 pt-2 border-t border-[#181715]/10">
+                <p className="text-xs font-medium text-[#57544D]">Reminder voice</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {TONE_OPTIONS.map((opt) => {
+                    const selected = activeTone === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => onUpdateReminderSettings({ reminderTone: opt.id })}
+                        className={`p-3 rounded-2xl border text-left transition-colors space-y-0.5 ${
+                          selected
+                            ? 'bg-[#FBF1CF] border-[#181715]/25 text-[#181715]'
+                            : 'bg-white border-[#181715]/12 text-[#57544D] hover:border-[#181715]/24'
+                        }`}
+                      >
+                        <p className="text-sm font-semibold text-[#181715]">{opt.label}</p>
+                        <p className="text-[11px] text-[#5D5A52]">{opt.note}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs italic text-[#57544D] bg-white/70 rounded-xl px-3.5 py-2.5 border border-[#181715]/8">
+                  Preview: “{REMINDER_TONE_MESSAGES[activeTone][0]}”
+                </p>
+              </div>
             </section>
 
-            <section className="bg-white rounded-3xl border border-[#E6E2D9] p-6 space-y-4">
+            <section className="bg-[#FBF8F1] rounded-[28px] border border-[#181715]/10 p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display text-lg font-semibold text-[#1A1A1A]">
+                <h2 className="font-display text-lg font-bold text-[#181715]">
                   Scheduled reminders
                 </h2>
                 <button
                   type="button"
                   onClick={onOpenAddReminder}
-                  className="min-h-[38px] px-3.5 rounded-xl bg-[#1A1A1A] text-white text-xs font-medium"
+                  className="min-h-[38px] px-3.5 rounded-xl bg-[#181715] text-[#FBF8F1] text-xs font-medium"
                 >
                   + Add reminder
                 </button>
               </div>
 
               {reminders.length === 0 ? (
-                <p className="text-sm text-[#6E6D68]">No reminders scheduled yet.</p>
+                <p className="text-sm text-[#66625A]">No reminders scheduled yet.</p>
               ) : (
-                <ul className="divide-y divide-[#EFECE4]">
+                <ul className="divide-y divide-[#181715]/10">
                   {reminders.map((rem) => (
                     <li key={rem.id} className="py-3.5 flex items-center justify-between gap-3">
                       <button
@@ -255,15 +479,17 @@ export function MoreView({
                         onClick={() => onEditReminder(rem)}
                         className="min-w-0 flex-1 text-left space-y-0.5"
                       >
-                        <p className="text-sm font-medium text-[#1A1A1A] truncate">{rem.title}</p>
-                        <p className="text-xs text-[#6E6D68] tabular-nums">
+                        <p className="text-sm font-medium text-[#181715] truncate">{rem.title}</p>
+                        <p className="text-xs text-[#66625A] tabular-nums">
                           {formatTime12Hour(rem.timeOfDay)} ·{' '}
                           {rem.recurringDays.length > 0 && rem.recurringDays.length < 7
                             ? rem.recurringDays.join(', ')
                             : rem.cadence}
                         </p>
                         {rem.message && (
-                          <p className="text-xs text-[#575652] line-clamp-1 pt-0.5">{rem.message}</p>
+                          <p className="text-xs text-[#57544D] line-clamp-1 pt-0.5">
+                            {rem.message}
+                          </p>
                         )}
                       </button>
                       <div className="flex items-center gap-2 shrink-0">
@@ -274,7 +500,7 @@ export function MoreView({
                           aria-label={`Toggle reminder '${rem.title}'`}
                           onClick={() => onToggleReminder(rem.id)}
                           className={`w-11 h-6 rounded-full p-0.5 transition-colors ${
-                            rem.enabled ? 'bg-[#2C5178]' : 'bg-[#D6D1C7]'
+                            rem.enabled ? 'bg-[#284D74]' : 'bg-[#C9C4BA]'
                           }`}
                         >
                           <span
@@ -287,7 +513,7 @@ export function MoreView({
                           type="button"
                           onClick={() => onDeleteReminder(rem.id)}
                           aria-label={`Delete reminder '${rem.title}'`}
-                          className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-[#8C8A82] hover:text-[#7A2E20] hover:bg-[#FBF2F0]"
+                          className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-[#78746B] hover:text-[#963626] hover:bg-[#FBF2F0]"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -302,13 +528,13 @@ export function MoreView({
 
         {activeSection === 'settings' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <section className="lg:col-span-6 bg-white rounded-3xl border border-[#E6E2D9] p-6 space-y-5">
+            <section className="lg:col-span-6 bg-[#FBF8F1] rounded-[28px] border border-[#181715]/10 p-6 space-y-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1 min-w-0">
-                  <h2 className="font-display text-xl font-semibold text-[#1A1A1A] truncate">
+                  <h2 className="font-display text-xl font-bold text-[#181715] truncate">
                     {profile.fullName || profile.firstName}
                   </h2>
-                  <p className="text-xs text-[#6E6D68] truncate">
+                  <p className="text-xs text-[#66625A] truncate">
                     {onboarding.roleDescription || 'Builder'}
                     {profile.email ? ` · ${profile.email}` : ''}
                   </p>
@@ -316,20 +542,20 @@ export function MoreView({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="min-h-[40px] px-3.5 rounded-xl border border-[#DDD8CE] hover:bg-[#FAF8F4] text-sm font-medium text-[#4B4B48] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="min-h-[40px] px-3.5 rounded-xl border border-[#181715]/14 bg-white hover:bg-[#EFECE4] text-sm font-medium text-[#3F3D37] flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <LogOut className="w-4 h-4" aria-hidden="true" />
                   <span>Sign out</span>
                 </button>
               </div>
 
-              <div className="pt-4 border-t border-[#EFECE4] space-y-3 text-sm text-[#4B4B48]">
+              <div className="pt-4 border-t border-[#181715]/10 space-y-3 text-sm text-[#3F3D37]">
                 <div>
-                  <p className="text-xs text-[#6E6D68]">Currently building or learning</p>
+                  <p className="text-xs text-[#66625A]">Currently building or learning</p>
                   <p className="mt-0.5">{onboarding.currentlyBuilding || 'Not set yet'}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#6E6D68]">Primary interests</p>
+                  <p className="text-xs text-[#66625A]">Primary interests</p>
                   <p className="mt-0.5">
                     {onboarding.primaryInterests.length > 0
                       ? onboarding.primaryInterests.join(' · ')
@@ -337,7 +563,7 @@ export function MoreView({
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#6E6D68]">Tracking focus</p>
+                  <p className="text-xs text-[#66625A]">Tracking focus</p>
                   <p className="mt-0.5">
                     {onboarding.trackingFocus.length > 0
                       ? onboarding.trackingFocus.join(' · ')
@@ -346,11 +572,11 @@ export function MoreView({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={onEditOnboarding}
-                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#ECE8F8] hover:bg-[#E0D9F4] text-[#4F4186] text-sm font-medium flex items-center justify-center gap-2 transition-colors"
+                  className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#ECE7F8] hover:bg-[#DFD7F4] text-[#4B3E7F] text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                 >
                   <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
                   <span>Edit onboarding</span>
@@ -358,25 +584,28 @@ export function MoreView({
                 <button
                   type="button"
                   onClick={handleExportJson}
-                  className="min-h-[44px] px-4 rounded-xl border border-[#DDD8CE] hover:bg-[#FAF8F4] text-sm font-medium text-[#1A1A1A] flex items-center justify-center gap-2 whitespace-nowrap"
+                  className="min-h-[44px] px-4 rounded-xl border border-[#181715]/14 bg-white hover:bg-[#EFECE4] text-sm font-medium text-[#181715] flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <Download className="w-4 h-4" aria-hidden="true" />
                   <span>Export copy</span>
                 </button>
               </div>
               {exportMessage && (
-                <p role="status" className="text-xs text-[#2D583A]">
+                <p role="status" className="text-xs text-[#1F4229]">
                   {exportMessage}
                 </p>
               )}
+
+              <div className="pt-3 border-t border-[#181715]/10 space-y-2">
+                <p className="text-xs font-medium text-[#57544D]">App install</p>
+                <PWAInstallButton />
+              </div>
             </section>
 
-            <section className="lg:col-span-6 bg-white rounded-3xl border border-[#E6E2D9] p-6 space-y-4">
+            <section className="lg:col-span-6 bg-[#FBF8F1] rounded-[28px] border border-[#181715]/10 p-6 space-y-4">
               <div className="space-y-1">
-                <h2 className="font-display text-lg font-semibold text-[#1A1A1A]">
-                  Dashboard style
-                </h2>
-                <p className="text-xs text-[#6E6D68]">
+                <h2 className="font-display text-lg font-bold text-[#181715]">Dashboard style</h2>
+                <p className="text-xs text-[#66625A]">
                   Choose how your Home view organizes cards and metrics.
                 </p>
               </div>
@@ -391,38 +620,38 @@ export function MoreView({
                       aria-pressed={selected}
                       className={`min-h-[80px] p-3.5 rounded-2xl border text-left transition-colors flex flex-col justify-between gap-1.5 ${
                         selected
-                          ? 'bg-[#E6EFF8] border-[#8FAFD0] text-[#1A1A1A]'
-                          : 'bg-[#FAF8F4] border-[#E6E2D9] text-[#4B4B48] hover:bg-white hover:border-[#CBC5B8]'
+                          ? 'bg-[#E4EEF7] border-[#8FAFD0] text-[#181715]'
+                          : 'bg-white border-[#181715]/10 text-[#3F3D37] hover:border-[#181715]/24'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-[#1A1A1A]">{opt.value}</span>
-                        {selected && <Check className="w-4 h-4 text-[#2C5178] shrink-0" aria-hidden="true" />}
+                        <span className="text-sm font-semibold text-[#181715]">{opt.value}</span>
+                        {selected && (
+                          <Check className="w-4 h-4 text-[#284D74] shrink-0" aria-hidden="true" />
+                        )}
                       </div>
-                      <span className="text-xs text-[#575652] leading-snug">{opt.accentNote}</span>
+                      <span className="text-xs text-[#57544D] leading-snug">{opt.accentNote}</span>
                     </button>
                   );
                 })}
               </div>
             </section>
 
-            <section className="lg:col-span-12 bg-white rounded-3xl border border-[#E6E2D9] p-6 space-y-5">
+            <section className="lg:col-span-12 bg-[#FBF8F1] rounded-[28px] border border-[#181715]/10 p-6 space-y-5">
               <div className="space-y-1">
-                <h2 className="font-display text-lg font-semibold text-[#1A1A1A]">
-                  Privacy choices
-                </h2>
-                <p className="text-xs text-[#6E6D68]">
+                <h2 className="font-display text-lg font-bold text-[#181715]">Privacy choices</h2>
+                <p className="text-xs text-[#66625A]">
                   Both options are off by default. Your memos, goals, activities, and personal notes
                   always stay private.
                 </p>
               </div>
-              <div className="divide-y divide-[#EFECE4]">
+              <div className="divide-y divide-[#181715]/10">
                 <div className="py-4 flex items-start justify-between gap-4">
                   <div className="space-y-0.5 max-w-xl">
-                    <p className="text-sm font-medium text-[#1A1A1A]">
+                    <p className="text-sm font-medium text-[#181715]">
                       Anonymous community benchmarks
                     </p>
-                    <p className="text-xs text-[#6E6D68] leading-relaxed">
+                    <p className="text-xs text-[#66625A] leading-relaxed">
                       Opt in to aggregated, anonymous comparison when enough builders participate.
                       No public rankings or private entries are ever shared.
                     </p>
@@ -434,7 +663,7 @@ export function MoreView({
                     aria-label="Toggle anonymous community benchmarks"
                     onClick={onToggleBenchmarking}
                     className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 ${
-                      preferences.benchmarkingOptIn ? 'bg-[#2C5178]' : 'bg-[#D6D1C7]'
+                      preferences.benchmarkingOptIn ? 'bg-[#284D74]' : 'bg-[#C9C4BA]'
                     }`}
                   >
                     <span
@@ -447,10 +676,10 @@ export function MoreView({
 
                 <div className="py-4 flex items-start justify-between gap-4">
                   <div className="space-y-0.5 max-w-xl">
-                    <p className="text-sm font-medium text-[#1A1A1A]">
+                    <p className="text-sm font-medium text-[#181715]">
                       Help improve FOUNDER ARC.
                     </p>
-                    <p className="text-xs text-[#6E6D68] leading-relaxed">
+                    <p className="text-xs text-[#66625A] leading-relaxed">
                       Share anonymous usage counts (like finishing onboarding or completing a task).
                       Never includes your text, titles, links, photos, or email.
                     </p>
@@ -462,7 +691,7 @@ export function MoreView({
                     aria-label="Toggle anonymous product improvement insights"
                     onClick={onToggleAnalyticsConsent}
                     className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 ${
-                      preferences.analyticsConsent ? 'bg-[#2D583A]' : 'bg-[#D6D1C7]'
+                      preferences.analyticsConsent ? 'bg-[#2B5939]' : 'bg-[#C9C4BA]'
                     }`}
                   >
                     <span
@@ -481,20 +710,23 @@ export function MoreView({
   }
 
   return (
-    <div className="space-y-6 animate-fade-slide">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-8">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#181715]/12">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#1A1A1A]">
+          <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#6D6960]">
+            Toolkit & archive
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#181715]">
             More
           </h1>
-          <p className="text-sm text-[#575652]">
-            Reports, personal comparisons, quick games, tools, and guides.
+          <p className="text-sm text-[#4B4842]">
+            Your companion studio, curated tools, guides, reminders, reports, and settings.
           </p>
         </div>
         <button
           type="button"
           onClick={onSignOut}
-          className="min-h-[40px] px-3.5 rounded-xl border border-[#DDD8CE] bg-white hover:bg-[#FAF8F4] text-sm font-medium text-[#4B4B48] flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap"
+          className="min-h-[40px] px-3.5 rounded-xl border border-[#181715]/14 bg-[#FBF8F1] hover:bg-white text-sm font-medium text-[#3F3D37] flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap"
         >
           <LogOut className="w-4 h-4" aria-hidden="true" />
           <span>Sign out</span>
@@ -509,16 +741,18 @@ export function MoreView({
               key={card.id}
               type="button"
               onClick={() => onSelectSection(card.id)}
-              className="bg-white rounded-3xl border border-[#E6E2D9] hover:border-[#CBC5B8] p-5 sm:p-6 text-left transition-all flex flex-col gap-3 shadow-[0_1px_4px_rgba(26,26,26,0.02)] hover:shadow-[0_4px_12px_rgba(26,26,26,0.04)]"
+              className="group bg-[#FBF8F1] rounded-[26px] border border-[#181715]/10 hover:border-[#181715]/26 p-5 sm:p-6 text-left transition-all flex flex-col gap-3.5 hover:-translate-y-0.5"
             >
-              <div className="w-10 h-10 rounded-2xl bg-[#F4F1EA] flex items-center justify-center text-[#1A1A1A]">
+              <div
+                className={`w-11 h-11 rounded-2xl ${card.tint} flex items-center justify-center text-[#181715] border border-[#181715]/8`}
+              >
                 <Icon className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="space-y-1">
-                <h2 className="font-display text-base font-semibold text-[#1A1A1A]">
+                <h2 className="font-display text-base font-bold text-[#181715] group-hover:text-[#4B3E7F] transition-colors">
                   {card.title}
                 </h2>
-                <p className="text-xs text-[#6E6D68] leading-relaxed">{card.description}</p>
+                <p className="text-xs text-[#5D5A52] leading-relaxed">{card.description}</p>
               </div>
             </button>
           );

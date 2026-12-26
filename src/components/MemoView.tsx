@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowUpRight,
   Award,
@@ -42,7 +43,7 @@ function renderFormattedText(text: string) {
     const trimmed = line.trim();
     if (trimmed.startsWith('- ') || trimmed.startsWith('• ')) {
       return (
-        <li key={i} className="ml-4 list-disc text-sm text-[#3F3E3A] leading-relaxed">
+        <li key={i} className="ml-4 list-disc text-sm text-[#35332E] leading-relaxed">
           {renderInlineFormatting(trimmed.slice(2))}
         </li>
       );
@@ -51,7 +52,7 @@ function renderFormattedText(text: string) {
       return (
         <p
           key={i}
-          className="pl-3.5 py-1 italic text-sm text-[#575652] bg-[#FAF8F4] rounded-lg"
+          className="pl-3.5 py-1.5 italic text-sm text-[#57544D] border-l-2 border-[#E8835A] bg-[#FBF1CF]/40 rounded-r-lg"
         >
           {renderInlineFormatting(trimmed.slice(2))}
         </p>
@@ -59,7 +60,7 @@ function renderFormattedText(text: string) {
     }
     if (!trimmed) return <div key={i} className="h-2" />;
     return (
-      <p key={i} className="text-sm text-[#3F3E3A] leading-relaxed">
+      <p key={i} className="text-sm text-[#35332E] leading-relaxed">
         {renderInlineFormatting(line)}
       </p>
     );
@@ -71,7 +72,7 @@ function renderInlineFormatting(line: string) {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
-        <strong key={idx} className="font-semibold text-[#1A1A1A]">
+        <strong key={idx} className="font-semibold text-[#181715]">
           {part.slice(2, -2)}
         </strong>
       );
@@ -257,33 +258,50 @@ export function MemoView({
   }
 
   return (
-    <div className="space-y-6 animate-fade-slide">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#1A1A1A]">
+    <div className="space-y-8">
+      {/* Editorial Zine Header */}
+      <header className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center pb-6 border-b border-[#181715]/12">
+        <div className="md:col-span-7 space-y-3">
+          <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#6D6960]">
+            Private archive · {memos.length} {memos.length === 1 ? 'entry' : 'entries'}
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-[#181715]">
             Memo
           </h1>
-          <p className="text-sm text-[#575652]">
-            Your private chronological archive of thoughts, photos, links, and lessons.
+          <p className="text-sm sm:text-base text-[#4B4842] max-w-lg leading-relaxed">
+            A calm scrapbook for field notes, photographs, reference links, and lessons worth
+            keeping.
           </p>
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={openCreateEditor}
+              className="min-h-[42px] px-4 rounded-xl bg-[#181715] hover:bg-[#2F2D29] text-[#FBF8F1] text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4 text-[#FBE8DA]" aria-hidden="true" />
+              <span>New memo</span>
+            </motion.button>
+            <button
+              type="button"
+              onClick={onOpenAddAchievement}
+              className="min-h-[42px] px-3.5 rounded-xl bg-[#FBF1CF] border border-[#181715]/12 hover:bg-[#F7E9B8] text-sm font-medium text-[#574010] inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <Award className="w-4 h-4" aria-hidden="true" />
+              <span>Log win</span>
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={onOpenAddAchievement}
-            className="min-h-[42px] px-3.5 rounded-xl bg-white border border-[#DFDBD2] hover:bg-[#FAF8F4] text-sm font-medium text-[#1A1A1A] flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Award className="w-4 h-4 text-[#6E5329]" aria-hidden="true" />
-            <span>Log win</span>
-          </button>
-          <button
-            type="button"
-            onClick={openCreateEditor}
-            className="min-h-[42px] px-4 rounded-xl bg-[#1A1A1A] hover:bg-[#30302E] text-white text-sm font-medium flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>New memo</span>
-          </button>
+
+        <div className="md:col-span-5">
+          <div className="rounded-[24px] overflow-hidden border border-[#181715]/10 bg-[#ECE7F8] shadow-[0_8px_24px_rgba(24,23,21,0.05)]">
+            <SafeImage
+              src={APP_ASSETS.memoDesk}
+              alt="Open linen notebook surrounded by polaroids, constellations, and a cup of coffee"
+              className="w-full h-auto object-cover aspect-[4/3]"
+              fallbackLabel="Memo journal"
+            />
+          </div>
         </div>
       </header>
 
@@ -292,7 +310,7 @@ export function MemoView({
         <section className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
           <div className="relative flex-1">
             <Search
-              className="w-4 h-4 text-[#8C8A82] absolute left-3.5 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-[#7D796F] absolute left-3.5 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <label htmlFor="memo-search" className="sr-only">
@@ -304,7 +322,7 @@ export function MemoView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search titles, notes, or tags..."
-              className="w-full min-h-[42px] pl-10 pr-4 rounded-xl border border-[#DFDBD2] bg-white text-sm text-[#1A1A1A] placeholder:text-[#8C8A82] focus:border-[#4F4186] focus:outline-none"
+              className="w-full min-h-[42px] pl-10 pr-4 rounded-xl border border-[#181715]/14 bg-[#FBF8F1] text-sm text-[#181715] placeholder:text-[#7D796F] focus:bg-white focus:border-[#4B3E7F] focus:outline-none"
             />
           </div>
 
@@ -315,11 +333,15 @@ export function MemoView({
               onClick={() => setFavoritesOnly((prev) => !prev)}
               className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
                 favoritesOnly
-                  ? 'bg-[#F8EAE6] border-[#DFB9B0] text-[#7A2E20]'
-                  : 'bg-white border-[#DFDBD2] text-[#575652] hover:text-[#1A1A1A]'
+                  ? 'bg-[#FBF2F0] border-[#DFB9B0] text-[#8F3525]'
+                  : 'bg-[#FBF8F1] border-[#181715]/14 text-[#57544D] hover:text-[#181715]'
               }`}
             >
-              <Heart className="w-3.5 h-3.5" fill={favoritesOnly ? 'currentColor' : 'none'} aria-hidden="true" />
+              <Heart
+                className="w-3.5 h-3.5"
+                fill={favoritesOnly ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
               <span>Favorites</span>
             </button>
 
@@ -328,8 +350,8 @@ export function MemoView({
               onClick={() => setActiveTag('all')}
               className={`min-h-[40px] px-3 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 ${
                 activeTag === 'all'
-                  ? 'bg-[#1A1A1A] border-[#1A1A1A] text-white'
-                  : 'bg-white border-[#DFDBD2] text-[#575652] hover:text-[#1A1A1A]'
+                  ? 'bg-[#181715] border-[#181715] text-[#FBF8F1]'
+                  : 'bg-[#FBF8F1] border-[#181715]/14 text-[#57544D] hover:text-[#181715]'
               }`}
             >
               All
@@ -341,8 +363,8 @@ export function MemoView({
                 onClick={() => setActiveTag(tag)}
                 className={`min-h-[40px] px-3 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 ${
                   activeTag === tag
-                    ? 'bg-[#ECE8F8] border-[#B9AEDB] text-[#4F4186]'
-                    : 'bg-white border-[#DFDBD2] text-[#575652] hover:text-[#1A1A1A]'
+                    ? 'bg-[#ECE7F8] border-[#B9AEDB] text-[#4B3E7F]'
+                    : 'bg-[#FBF8F1] border-[#181715]/14 text-[#57544D] hover:text-[#181715]'
                 }`}
               >
                 {tag}
@@ -354,56 +376,46 @@ export function MemoView({
 
       {/* Chronological Timeline or Empty State */}
       {memos.length === 0 ? (
-        <section className="bg-white rounded-3xl border border-[#E6E2D9] p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-          <div className="md:col-span-6 rounded-2xl overflow-hidden bg-[#FAF8F4]">
-            <SafeImage
-              src={APP_ASSETS.memoDesk}
-              alt="Open linen notebook and pen resting on a warm sand table"
-              className="w-full h-auto object-cover aspect-[4/3]"
-              fallbackLabel="Memo journal"
-            />
-          </div>
-          <div className="md:col-span-6 space-y-4">
-            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#1A1A1A]">
-              Remember your journey as it unfolds
-            </h2>
-            <p className="text-sm text-[#575652] leading-relaxed">
-              Save formatted entries, photographs, reference links, and quiet milestones in one
-              private place you can revisit years from now.
-            </p>
-            <button
-              type="button"
-              onClick={openCreateEditor}
-              className="min-h-[46px] px-5 rounded-xl bg-[#ECE8F8] hover:bg-[#DFD7F4] text-[#4F4186] text-sm font-medium transition-colors"
-            >
-              Write your first memo
-            </button>
-          </div>
+        <section className="py-10 text-center space-y-4">
+          <h2 className="font-display text-2xl font-bold text-[#181715]">
+            Your first page is still blank
+          </h2>
+          <p className="text-sm text-[#57544D] max-w-md mx-auto leading-relaxed">
+            Save formatted entries, photographs, reference links, and quiet milestones in one
+            private place you can revisit years from now.
+          </p>
+          <button
+            type="button"
+            onClick={openCreateEditor}
+            className="min-h-[44px] px-5 rounded-xl bg-[#ECE7F8] hover:bg-[#DFD7F4] border border-[#181715]/10 text-[#4B3E7F] text-sm font-semibold transition-colors"
+          >
+            Write your first memo
+          </button>
         </section>
       ) : filteredMemos.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-[#E6E2D9] p-8 text-center text-sm text-[#6E6D68]">
+        <div className="py-10 text-center text-sm text-[#66625A] border-t border-b border-[#181715]/10">
           No memos match your current search or filter.
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-10">
           {groupedTimeline.map(([monthLabel, items]) => (
             <section key={monthLabel} className="space-y-4">
-              <h2 className="font-display text-base font-semibold text-[#575652]">
+              <h2 className="font-mono text-xs uppercase tracking-[0.12em] text-[#66625A] pb-2 border-b border-[#181715]/12">
                 {monthLabel}
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {items.map((memo) => (
                   <article
                     key={memo.id}
-                    className="bg-white rounded-3xl border border-[#E6E2D9] p-5 sm:p-6 flex flex-col justify-between gap-4"
+                    className="bg-[#FBF8F1] rounded-[24px] border border-[#181715]/10 p-5 sm:p-6 flex flex-col justify-between gap-4 hover:border-[#181715]/22 transition-colors"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h3 className="font-display text-lg font-semibold text-[#1A1A1A] leading-snug">
+                          <h3 className="font-display text-lg font-bold tracking-[-0.015em] text-[#181715] leading-snug">
                             {memo.title || 'Untitled entry'}
                           </h3>
-                          <p className="text-xs text-[#6E6D68] tabular-nums mt-0.5">
+                          <p className="text-xs text-[#66625A] tabular-nums mt-0.5 font-mono">
                             {memo.memoDate}
                             {memo.tags.length > 0 ? ` · ${memo.tags.join(' · ')}` : ''}
                           </p>
@@ -415,8 +427,8 @@ export function MemoView({
                             aria-label={`${memo.isFavorite ? 'Remove favorite' : 'Mark favorite'}: ${memo.title || 'Untitled entry'}`}
                             className={`min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center transition-colors ${
                               memo.isFavorite
-                                ? 'text-[#9C3B28] bg-[#FBF2F0]'
-                                : 'text-[#8C8A82] hover:text-[#1A1A1A] hover:bg-[#F4F1EA]'
+                                ? 'text-[#963626] bg-[#FBF2F0]'
+                                : 'text-[#78746B] hover:text-[#181715] hover:bg-[#EFECE4]'
                             }`}
                           >
                             <Heart
@@ -429,7 +441,7 @@ export function MemoView({
                             type="button"
                             onClick={() => openEditEditor(memo)}
                             aria-label={`Edit memo '${memo.title || 'Untitled entry'}'`}
-                            className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-[#8C8A82] hover:text-[#1A1A1A] hover:bg-[#F4F1EA]"
+                            className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-[#78746B] hover:text-[#181715] hover:bg-[#EFECE4]"
                           >
                             <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -437,14 +449,13 @@ export function MemoView({
                             type="button"
                             onClick={() => setConfirmDelete(memo)}
                             aria-label={`Delete memo '${memo.title || 'Untitled entry'}'`}
-                            className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-[#8C8A82] hover:text-[#7A2E20] hover:bg-[#FBF2F0]"
+                            className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-[#78746B] hover:text-[#963626] hover:bg-[#FBF2F0]"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
 
-                      {/* Photo gallery */}
                       {memo.images.length > 0 && (
                         <div
                           className={`grid gap-2 ${
@@ -454,7 +465,7 @@ export function MemoView({
                           {memo.images.map((img) => (
                             <div
                               key={img.id}
-                              className="rounded-2xl overflow-hidden bg-[#FAF8F4] aspect-[4/3]"
+                              className="rounded-2xl overflow-hidden bg-[#F6F2EA] aspect-[4/3] border border-[#181715]/8"
                             >
                               {img.signedUrl ? (
                                 <SafeImage
@@ -464,7 +475,7 @@ export function MemoView({
                                   fallbackLabel="Private image"
                                 />
                               ) : (
-                                <div className="w-full h-full flex items-center justify-center text-xs text-[#6E6D68]">
+                                <div className="w-full h-full flex items-center justify-center text-xs text-[#66625A]">
                                   Image attachment
                                 </div>
                               )}
@@ -476,7 +487,7 @@ export function MemoView({
                       <div className="space-y-1.5">{renderFormattedText(memo.body)}</div>
 
                       {memo.externalUrls.length > 0 && (
-                        <div className="pt-2 border-t border-[#EFECE4] space-y-1.5">
+                        <div className="pt-2 border-t border-[#181715]/10 space-y-1.5">
                           {memo.externalUrls.map((url) =>
                             isValidExternalUrl(url) ? (
                               <a
@@ -484,7 +495,7 @@ export function MemoView({
                                 href={url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1.5 text-xs font-medium text-[#2C5178] hover:underline truncate"
+                                className="flex items-center gap-1.5 text-xs font-medium text-[#284D74] hover:underline truncate"
                               >
                                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 <span className="truncate">{url.replace(/^https?:\/\//, '')}</span>
@@ -503,315 +514,352 @@ export function MemoView({
       )}
 
       {/* Rich Memo Editor Modal */}
-      {editorOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1A1A1A]/35 backdrop-blur-[2px] p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setEditorOpen(false)}
-        >
-          <div
-            className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl border border-[#E6E2D9] p-6 space-y-5 animate-fade-slide"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {editorOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#181715]/40 backdrop-blur-[2px] p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setEditorOpen(false)}
           >
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-xl font-semibold text-[#1A1A1A]">
-                {editingMemo ? 'Edit memo' : 'New memo'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setEditorOpen(false)}
-                aria-label="Close memo editor"
-                className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#575652] hover:bg-[#F4F1EA]"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2 space-y-1">
-                  <label htmlFor="memo-editor-title" className="text-xs font-medium text-[#575652]">
-                    Title
-                  </label>
-                  <input
-                    id="memo-editor-title"
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="What happened today?"
-                    className="w-full min-h-[44px] px-4 rounded-xl border border-[#DDD8CE] bg-[#FAF8F4] text-sm text-[#1A1A1A] focus:bg-white focus:border-[#4F4186] focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="memo-editor-date" className="text-xs font-medium text-[#575652]">
-                    Date
-                  </label>
-                  <input
-                    id="memo-editor-date"
-                    type="date"
-                    value={memoDate}
-                    onChange={(e) => setMemoDate(e.target.value)}
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-[#DDD8CE] bg-[#FAF8F4] font-mono text-xs text-[#1A1A1A] focus:bg-white focus:border-[#4F4186] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Formatting toolbar */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="memo-editor-body" className="text-xs font-medium text-[#575652]">
-                    Notes
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => insertFormatting('**', '**')}
-                      aria-label="Bold text"
-                      className="min-h-[32px] min-w-[32px] rounded-lg hover:bg-[#F4F1EA] flex items-center justify-center text-[#575652]"
-                    >
-                      <Bold className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => insertFormatting('*', '*')}
-                      aria-label="Italic text"
-                      className="min-h-[32px] min-w-[32px] rounded-lg hover:bg-[#F4F1EA] flex items-center justify-center text-[#575652]"
-                    >
-                      <Italic className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => insertFormatting('\n- ')}
-                      aria-label="Bullet list item"
-                      className="min-h-[32px] min-w-[32px] rounded-lg hover:bg-[#F4F1EA] flex items-center justify-center text-[#575652]"
-                    >
-                      <List className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-                <textarea
-                  ref={textareaRef}
-                  id="memo-editor-body"
-                  rows={6}
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="Write freely. Use **bold**, *italic*, - lists, or > quotes."
-                  className="w-full p-4 rounded-2xl border border-[#DDD8CE] bg-[#FAF8F4] text-sm text-[#1A1A1A] placeholder:text-[#8C8A82] focus:bg-white focus:border-[#4F4186] focus:outline-none resize-y leading-relaxed"
-                />
-              </div>
-
-              {/* Photo Attachment */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#575652]">Photos</span>
-                  <label className="min-h-[36px] px-3 rounded-xl bg-[#F4F1EA] hover:bg-[#E9E4D9] text-xs font-medium text-[#1A1A1A] flex items-center gap-1.5 cursor-pointer">
-                    <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Add photo</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      multiple
-                      onChange={handleFileChange}
-                      className="sr-only"
-                    />
-                  </label>
-                </div>
-                {(existingImages.length > 0 || pendingFiles.length > 0) && (
-                  <div className="flex flex-wrap gap-2">
-                    {existingImages.map((img) => (
-                      <div key={img.id} className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#E6E2D9]">
-                        {img.signedUrl && (
-                          <img src={img.signedUrl} alt={img.altText || 'Attached'} className="w-full h-full object-cover" />
-                        )}
-                      </div>
-                    ))}
-                    {pendingFiles.map((file, i) => (
-                      <div
-                        key={`${file.name}-${i}`}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#ECE8F8] text-xs text-[#4F4186] flex items-center gap-1.5"
-                      >
-                        <span className="max-w-[120px] truncate">{file.name}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPendingFiles((prev) => prev.filter((_, idx) => idx !== i))
-                          }
-                          aria-label={`Remove ${file.name}`}
-                        >
-                          <X className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Tags */}
-              <div className="space-y-2">
-                <span className="text-xs font-medium text-[#575652]">Tags</span>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={tagInput}
-                    onChange={(e) => setTagInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddTag();
-                      }
-                    }}
-                    placeholder="Add tag (e.g. launch, lesson)"
-                    className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#DDD8CE] bg-[#FAF8F4] text-sm focus:bg-white focus:border-[#4F4186] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddTag}
-                    className="min-h-[40px] px-3.5 rounded-xl border border-[#DDD8CE] text-xs font-medium hover:bg-[#FAF8F4]"
-                  >
-                    Add
-                  </button>
-                </div>
-                {tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F4F1EA] text-xs text-[#4B4B48]"
-                      >
-                        <span>{tag}</span>
-                        <button
-                          type="button"
-                          onClick={() => setTags(tags.filter((t) => t !== tag))}
-                          aria-label={`Remove tag ${tag}`}
-                        >
-                          <X className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* External Links */}
-              <div className="space-y-2">
-                <span className="text-xs font-medium text-[#575652]">External links</span>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={urlInput}
-                    onChange={(e) => setUrlInput(e.target.value)}
-                    placeholder="https://..."
-                    className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#DDD8CE] bg-[#FAF8F4] text-sm focus:bg-white focus:border-[#4F4186] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddUrl}
-                    className="min-h-[40px] px-3.5 rounded-xl border border-[#DDD8CE] text-xs font-medium hover:bg-[#FAF8F4] flex items-center gap-1"
-                  >
-                    <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Attach</span>
-                  </button>
-                </div>
-                {externalUrls.length > 0 && (
-                  <ul className="space-y-1">
-                    {externalUrls.map((url) => (
-                      <li key={url} className="flex items-center justify-between gap-2 text-xs text-[#2C5178]">
-                        <span className="truncate">{url}</span>
-                        <button
-                          type="button"
-                          onClick={() => setExternalUrls(externalUrls.filter((u) => u !== url))}
-                          aria-label={`Remove link ${url}`}
-                          className="text-[#8C8A82] hover:text-[#7A2E20]"
-                        >
-                          <X className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <label className="flex items-center gap-2.5 min-h-[36px] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isFavorite}
-                  onChange={(e) => setIsFavorite(e.target.checked)}
-                  className="w-4 h-4 accent-[#9C3B28] rounded"
-                />
-                <span className="text-sm text-[#4B4B48]">Save as favorite memory</span>
-              </label>
-
-              {editorError && (
-                <div
-                  role="alert"
-                  className="rounded-xl bg-[#FBF2F0] border border-[#E7C6BF] px-3.5 py-2.5 text-sm text-[#7A2E20]"
-                >
-                  {editorError}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto bg-[#FBF8F1] rounded-t-3xl sm:rounded-3xl border border-[#181715]/14 p-6 space-y-5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-xl font-bold text-[#181715]">
+                  {editingMemo ? 'Edit memo' : 'New memo'}
+                </h2>
                 <button
                   type="button"
                   onClick={() => setEditorOpen(false)}
-                  className="min-h-[44px] px-4 rounded-xl border border-[#DDD8CE] text-sm font-medium text-[#575652] hover:bg-[#FAF8F4]"
+                  aria-label="Close memo editor"
+                  className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#57544D] hover:bg-[#EFECE4]"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2 space-y-1">
+                    <label
+                      htmlFor="memo-editor-title"
+                      className="text-xs font-medium text-[#57544D]"
+                    >
+                      Title
+                    </label>
+                    <input
+                      id="memo-editor-title"
+                      type="text"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="What happened today?"
+                      className="w-full min-h-[44px] px-4 rounded-xl border border-[#181715]/16 bg-white text-sm text-[#181715] focus:border-[#4B3E7F] focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="memo-editor-date"
+                      className="text-xs font-medium text-[#57544D]"
+                    >
+                      Date
+                    </label>
+                    <input
+                      id="memo-editor-date"
+                      type="date"
+                      value={memoDate}
+                      onChange={(e) => setMemoDate(e.target.value)}
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-[#181715]/16 bg-white font-mono text-xs text-[#181715] focus:border-[#4B3E7F] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Formatting toolbar */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="memo-editor-body"
+                      className="text-xs font-medium text-[#57544D]"
+                    >
+                      Notes
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => insertFormatting('**', '**')}
+                        aria-label="Bold text"
+                        className="min-h-[32px] min-w-[32px] rounded-lg hover:bg-[#EFECE4] flex items-center justify-center text-[#57544D]"
+                      >
+                        <Bold className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertFormatting('*', '*')}
+                        aria-label="Italic text"
+                        className="min-h-[32px] min-w-[32px] rounded-lg hover:bg-[#EFECE4] flex items-center justify-center text-[#57544D]"
+                      >
+                        <Italic className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => insertFormatting('\n- ')}
+                        aria-label="Bullet list item"
+                        className="min-h-[32px] min-w-[32px] rounded-lg hover:bg-[#EFECE4] flex items-center justify-center text-[#57544D]"
+                      >
+                        <List className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    ref={textareaRef}
+                    id="memo-editor-body"
+                    rows={6}
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    placeholder="Write freely. Use **bold**, *italic*, - lists, or > quotes."
+                    className="w-full p-4 rounded-2xl border border-[#181715]/16 bg-white text-sm text-[#181715] placeholder:text-[#7D796F] focus:border-[#4B3E7F] focus:outline-none resize-y leading-relaxed"
+                  />
+                </div>
+
+                {/* Photo Attachment */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#57544D]">Photos</span>
+                    <label className="min-h-[36px] px-3 rounded-xl bg-[#EFECE4] hover:bg-[#E4DFD4] text-xs font-medium text-[#181715] flex items-center gap-1.5 cursor-pointer">
+                      <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Add photo</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        multiple
+                        onChange={handleFileChange}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                  {(existingImages.length > 0 || pendingFiles.length > 0) && (
+                    <div className="flex flex-wrap gap-2">
+                      {existingImages.map((img) => (
+                        <div
+                          key={img.id}
+                          className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#181715]/12"
+                        >
+                          {img.signedUrl && (
+                            <img
+                              src={img.signedUrl}
+                              alt={img.altText || 'Attached'}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                        </div>
+                      ))}
+                      {pendingFiles.map((file, i) => (
+                        <div
+                          key={`${file.name}-${i}`}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#ECE7F8] text-xs text-[#4B3E7F] flex items-center gap-1.5"
+                        >
+                          <span className="max-w-[120px] truncate">{file.name}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPendingFiles((prev) => prev.filter((_, idx) => idx !== i))
+                            }
+                            aria-label={`Remove ${file.name}`}
+                          >
+                            <X className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Tags */}
+                <div className="space-y-2">
+                  <span className="text-xs font-medium text-[#57544D]">Tags</span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddTag();
+                        }
+                      }}
+                      placeholder="Add tag (e.g. launch, lesson)"
+                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#181715]/16 bg-white text-sm focus:border-[#4B3E7F] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddTag}
+                      className="min-h-[40px] px-3.5 rounded-xl border border-[#181715]/16 bg-[#FBF8F1] text-xs font-medium hover:bg-white"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  {tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EFECE4] text-xs text-[#47453F]"
+                        >
+                          <span>{tag}</span>
+                          <button
+                            type="button"
+                            onClick={() => setTags(tags.filter((t) => t !== tag))}
+                            aria-label={`Remove tag ${tag}`}
+                          >
+                            <X className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* External Links */}
+                <div className="space-y-2">
+                  <span className="text-xs font-medium text-[#57544D]">External links</span>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      value={urlInput}
+                      onChange={(e) => setUrlInput(e.target.value)}
+                      placeholder="https://..."
+                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-[#181715]/16 bg-white text-sm focus:border-[#4B3E7F] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddUrl}
+                      className="min-h-[40px] px-3.5 rounded-xl border border-[#181715]/16 bg-[#FBF8F1] text-xs font-medium hover:bg-white flex items-center gap-1"
+                    >
+                      <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Attach</span>
+                    </button>
+                  </div>
+                  {externalUrls.length > 0 && (
+                    <ul className="space-y-1">
+                      {externalUrls.map((url) => (
+                        <li
+                          key={url}
+                          className="flex items-center justify-between gap-2 text-xs text-[#284D74]"
+                        >
+                          <span className="truncate">{url}</span>
+                          <button
+                            type="button"
+                            onClick={() => setExternalUrls(externalUrls.filter((u) => u !== url))}
+                            aria-label={`Remove link ${url}`}
+                            className="text-[#78746B] hover:text-[#963626]"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <label className="flex items-center gap-2.5 min-h-[36px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isFavorite}
+                    onChange={(e) => setIsFavorite(e.target.checked)}
+                    className="w-4 h-4 accent-[#963626] rounded"
+                  />
+                  <span className="text-sm text-[#47453F]">Save as favorite memory</span>
+                </label>
+
+                {editorError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-[#FBF2F0] border border-[#E7C6BF] px-3.5 py-2.5 text-sm text-[#7A2E20]"
+                  >
+                    {editorError}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditorOpen(false)}
+                    className="min-h-[44px] px-4 rounded-xl border border-[#181715]/16 text-sm font-medium text-[#57544D] hover:bg-white"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="min-h-[44px] px-5 rounded-xl bg-[#181715] hover:bg-[#2F2D29] text-[#FBF8F1] text-sm font-medium disabled:opacity-60"
+                  >
+                    {saving ? 'Saving...' : editingMemo ? 'Save changes' : 'Save memo'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Confirmation Dialog */}
+      <AnimatePresence>
+        {confirmDelete && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#181715]/40 backdrop-blur-[2px] p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setConfirmDelete(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              className="w-full max-w-sm bg-[#FBF8F1] rounded-3xl border border-[#181715]/14 p-6 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className="font-display text-lg font-bold text-[#181715]">Delete this memo?</h2>
+              <p className="text-sm text-[#57544D]">
+                "{confirmDelete.title || 'Untitled entry'}" and its attached photos will be removed
+                permanently.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(null)}
+                  className="min-h-[42px] px-4 rounded-xl border border-[#181715]/16 text-sm font-medium text-[#57544D]"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  disabled={saving}
-                  className="min-h-[44px] px-5 rounded-xl bg-[#1A1A1A] hover:bg-[#30302E] text-white text-sm font-medium disabled:opacity-60"
+                  type="button"
+                  onClick={async () => {
+                    const target = confirmDelete;
+                    setConfirmDelete(null);
+                    await onDeleteMemo(target);
+                  }}
+                  className="min-h-[42px] px-4 rounded-xl bg-[#963626] hover:bg-[#7D2B1D] text-white text-sm font-medium"
                 >
-                  {saving ? 'Saving...' : editingMemo ? 'Save changes' : 'Save memo'}
+                  Delete
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Confirmation Dialog */}
-      {confirmDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1A1A]/35 backdrop-blur-[2px] p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setConfirmDelete(null)}
-        >
-          <div
-            className="w-full max-w-sm bg-white rounded-3xl border border-[#E6E2D9] p-6 space-y-4 animate-fade-slide"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="font-display text-lg font-semibold text-[#1A1A1A]">Delete this memo?</h2>
-            <p className="text-sm text-[#575652]">
-              "{confirmDelete.title || 'Untitled entry'}" and its attached photos will be removed
-              permanently.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(null)}
-                className="min-h-[42px] px-4 rounded-xl border border-[#DDD8CE] text-sm font-medium text-[#575652]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const target = confirmDelete;
-                  setConfirmDelete(null);
-                  await onDeleteMemo(target);
-                }}
-                className="min-h-[42px] px-4 rounded-xl bg-[#9C3B28] hover:bg-[#822F1F] text-white text-sm font-medium"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

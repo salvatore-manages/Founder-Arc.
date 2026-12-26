@@ -8,6 +8,7 @@ import {
   AchievementRecord,
   ActivityRecord,
   AutomationGuideItem,
+  CompanionProfile,
   DashboardPreferences,
   FounderToolItem,
   GameKey,
@@ -17,12 +18,14 @@ import {
   OnboardingAnswers,
   PriorityLevel,
   ReminderRecord,
+  ReminderTone,
   StorageMode,
   UserGoal,
   UserProfile,
   WorkspaceData,
 } from '../types/founder';
 import { extractFirstName, formatLocalDateKey, normalizeGraphRange } from '../utils/founderLogic';
+import { createDefaultCompanion } from '../utils/petLogic';
 import {
   decodeRecurrence,
   encodeRecurrence,
@@ -46,6 +49,10 @@ export function createEmptyWorkspace(profile: UserProfile): WorkspaceData {
       browserNotificationsEnabled: false,
       benchmarkingOptIn: false,
       analyticsConsent: false,
+      reminderTone: 'playful',
+      quietHoursStart: '22:00',
+      quietHoursEnd: '07:00',
+      companion: createDefaultCompanion(),
     },
     goals: [],
     activities: [],
@@ -73,6 +80,22 @@ export function loadLocalWorkspace(): WorkspaceData | null {
         benchmarkingOptIn: Boolean(parsed.preferences?.benchmarkingOptIn),
         analyticsConsent: Boolean(parsed.preferences?.analyticsConsent),
         petName: typeof parsed.preferences?.petName === 'string' ? parsed.preferences.petName : undefined,
+        reminderTimezone:
+          typeof parsed.preferences?.reminderTimezone === 'string'
+            ? parsed.preferences.reminderTimezone
+            : undefined,
+        quietHoursStart:
+          typeof parsed.preferences?.quietHoursStart === 'string'
+            ? parsed.preferences.quietHoursStart
+            : '22:00',
+        quietHoursEnd:
+          typeof parsed.preferences?.quietHoursEnd === 'string'
+            ? parsed.preferences.quietHoursEnd
+            : '07:00',
+        reminderTone: normalizeReminderTone(parsed.preferences?.reminderTone),
+        companion: parsed.preferences?.companion
+          ? normalizeCompanion(parsed.preferences.companion, parsed.preferences.petName)
+          : createDefaultCompanion(parsed.preferences?.petName),
       },
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       activities: Array.isArray(parsed.activities) ? parsed.activities : [],
@@ -128,6 +151,30 @@ function localDateTimeToIso(dateStr: string, timeStr?: string): string {
 function normalizePriority(val: unknown): PriorityLevel {
   if (val === 'high' || val === 'medium' || val === 'low') return val;
   return 'medium';
+}
+
+function normalizeReminderTone(val: unknown): ReminderTone {
+  if (val === 'gentle' || val === 'direct' || val === 'playful') return val;
+  return 'playful';
+}
+
+function normalizeCompanion(raw: Partial<CompanionProfile>, legacyName?: string): CompanionProfile {
+  const base = createDefaultCompanion(legacyName);
+  const validSpecies = new Set(['cat', 'dog', 'bunny', 'fox', 'penguin']);
+  return {
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 20) : base.name,
+    species: raw.species && validSpecies.has(raw.species) ? raw.species : base.species,
+    equippedAccessory: raw.equippedAccessory ?? null,
+    activeEnvironment: raw.activeEnvironment ?? base.activeEnvironment,
+    paused: Boolean(raw.paused),
+    floatingEnabled: raw.floatingEnabled !== false,
+    reducedMotion: Boolean(raw.reducedMotion),
+    interactionBonusXp:
+      typeof raw.interactionBonusXp === 'number' && Number.isFinite(raw.interactionBonusXp)
+        ? Math.min(100, Math.max(0, raw.interactionBonusXp))
+        : 0,
+    recentEvents: Array.isArray(raw.recentEvents) ? raw.recentEvents.slice(0, 12) : [],
+  };
 }
 
 export async function loadSupabaseWorkspace(authUser: {
@@ -196,11 +243,14 @@ export async function loadSupabaseWorkspace(authUser: {
 
   // Upsert initial profile if missing
   if (!profileRes.data) {
-    await supabase.from('profiles').upsert({
+    const { error: profileUpsertError } = await supabase.from('profiles').upsert({
       id: authUser.id,
       display_name: fallbackProfile.fullName,
       avatar_url: fallbackProfile.avatarUrl ?? null,
     });
+    if (profileUpsertError) {
+      throw new Error('Unable to initialize your account profile right now. Please try again.');
+    }
   }
 
   const profile: UserProfile = profileRes.data
@@ -224,6 +274,37 @@ export async function loadSupabaseWorkspace(authUser: {
   };
 
   const rawPrefs = (prefRes.data?.preferences ?? {}) as Partial<DashboardPreferences>;
+  // Safely check optional dedicated companions table when migration has been applied
+  let companionFromTable: CompanionProfile | null = null;
+  try {
+    const { data: compRow, error: compErr } = await supabase
+      .from('companions')
+      .select('name, species, equipped_accessory, active_environment, paused, floating_enabled, reduced_motion, interaction_bonus_xp, recent_events')
+      .eq('user_id', authUser.id)
+      .maybeSingle();
+    if (!compErr && compRow) {
+      companionFromTable = normalizeCompanion({
+        name: compRow.name,
+        species: compRow.species,
+        equippedAccessory: compRow.equipped_accessory,
+        activeEnvironment: compRow.active_environment,
+        paused: compRow.paused,
+        floatingEnabled: compRow.floating_enabled,
+        reducedMotion: compRow.reduced_motion,
+        interactionBonusXp: compRow.interaction_bonus_xp,
+        recentEvents: compRow.recent_events,
+      });
+    }
+  } catch {
+    // Table not migrated yet — transparently fall back to dashboard_preferences.preferences.companion
+  }
+
+  const resolvedCompanion =
+    companionFromTable ??
+    (rawPrefs.companion
+      ? normalizeCompanion(rawPrefs.companion, rawPrefs.petName)
+      : createDefaultCompanion(rawPrefs.petName));
+
   const preferences: DashboardPreferences = {
     layoutStyle: rawPrefs.layoutStyle ?? onboarding.dashboardPreference ?? 'Minimal',
     dailyReminderTime: rawPrefs.dailyReminderTime ?? onboarding.dailyReminderTime ?? '09:00',
@@ -231,7 +312,15 @@ export async function loadSupabaseWorkspace(authUser: {
     browserNotificationsEnabled: Boolean(rawPrefs.browserNotificationsEnabled),
     benchmarkingOptIn: Boolean(rawPrefs.benchmarkingOptIn),
     analyticsConsent: Boolean(rawPrefs.analyticsConsent),
-    petName: typeof rawPrefs.petName === 'string' ? rawPrefs.petName : undefined,
+    petName: resolvedCompanion.name,
+    reminderTimezone:
+      typeof rawPrefs.reminderTimezone === 'string' ? rawPrefs.reminderTimezone : undefined,
+    quietHoursStart:
+      typeof rawPrefs.quietHoursStart === 'string' ? rawPrefs.quietHoursStart : '22:00',
+    quietHoursEnd:
+      typeof rawPrefs.quietHoursEnd === 'string' ? rawPrefs.quietHoursEnd : '07:00',
+    reminderTone: normalizeReminderTone(rawPrefs.reminderTone),
+    companion: resolvedCompanion,
   };
 
   const goals: UserGoal[] = (goalsRes.data ?? []).map((row) => ({
@@ -441,6 +530,41 @@ export async function persistPreferences(
     { onConflict: 'user_id' }
   );
   if (error) throw new Error('Could not update display preferences.');
+}
+
+export async function persistCompanionProfile(
+  mode: StorageMode,
+  userId: string,
+  companion: CompanionProfile,
+  currentPrefs: DashboardPreferences
+): Promise<void> {
+  if (mode !== 'supabase' || !supabase) return;
+  // Always persist inside dashboard_preferences so it works immediately
+  await persistPreferences(mode, userId, {
+    ...currentPrefs,
+    petName: companion.name,
+    companion,
+  });
+  // Best-effort sync to dedicated companions table once migration is applied
+  try {
+    await supabase.from('companions').upsert(
+      {
+        user_id: userId,
+        name: companion.name,
+        species: companion.species,
+        equipped_accessory: companion.equippedAccessory ?? null,
+        active_environment: companion.activeEnvironment,
+        paused: companion.paused,
+        floating_enabled: companion.floatingEnabled,
+        reduced_motion: companion.reducedMotion,
+        interaction_bonus_xp: companion.interactionBonusXp,
+        recent_events: companion.recentEvents.slice(0, 12),
+      },
+      { onConflict: 'user_id' }
+    );
+  } catch {
+    // Migration not applied yet — preferences storage already succeeded
+  }
 }
 
 export async function persistGoal(

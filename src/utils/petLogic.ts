@@ -1,24 +1,203 @@
-import { ActivityRecord, UserGoal } from '../types/founder';
+import {
+  AchievementRecord,
+  ActivityRecord,
+  CompanionAccessoryId,
+  CompanionBehaviorState,
+  CompanionEnvironmentId,
+  CompanionProfile,
+  CompanionSpecies,
+  MemoRecord,
+  UserGoal,
+} from '../types/founder';
 import { formatLocalDateKey } from './founderLogic';
 
-export type PetMood = 'thriving' | 'alive' | 'sleepy' | 'fading' | 'deceased';
-
-export const PET_INACTIVITY_DEATH_DAYS = 14;
 export const DEFAULT_PET_NAME = 'Mochi';
 
-export interface PetStatus {
-  mood: PetMood;
-  vitality: number; // 0..100
-  isAlive: boolean;
-  isNewUser: boolean;
-  daysSinceLastActivity: number | null;
-  daysUntilFadingOut: number | null;
-  completedLast7Days: number;
-  completedPrev7Days: number;
-  completedGoalsCount: number;
-  statusLabel: string;
-  message: string;
-  stageLabel: string;
+export interface SpeciesMeta {
+  id: CompanionSpecies;
+  label: string;
+  tagline: string;
+  personality: string;
+  bodyColor: string;
+  strokeColor: string;
+  accentColor: string;
+  cheekColor: string;
+  softBg: string;
+  greetings: string[];
+}
+
+export const COMPANION_SPECIES: SpeciesMeta[] = [
+  {
+    id: 'cat',
+    label: 'Cat',
+    tagline: 'Quiet observer, warm company',
+    personality: 'Curled beside your memos, purring when you ship.',
+    bodyColor: '#FFFDF8',
+    strokeColor: '#2E2B38',
+    accentColor: '#7C6FB0',
+    cheekColor: '#F3CBD0',
+    softBg: '#EEEAF8',
+    greetings: ['mrrp. good time to build.', 'slow blink — you got this.', 'sitting right here while you focus.'],
+  },
+  {
+    id: 'dog',
+    label: 'Dog',
+    tagline: 'Loyal cheerleader for small wins',
+    personality: 'Tail wags extra fast whenever you check off a task.',
+    bodyColor: '#FAF0DC',
+    strokeColor: '#3B2D1F',
+    accentColor: '#C87846',
+    cheekColor: '#F1C5B0',
+    softBg: '#F9ECE2',
+    greetings: ['ready for today’s adventure!', 'one task at a time, founder!', 'big tail wag for showing up.'],
+  },
+  {
+    id: 'bunny',
+    label: 'Bunny',
+    tagline: 'Soft energy, calm pacing',
+    personality: 'Tiny hops across your arc when your streak grows.',
+    bodyColor: '#FFF9FA',
+    strokeColor: '#382C32',
+    accentColor: '#699E76',
+    cheekColor: '#F5CAD6',
+    softBg: '#E7F2E9',
+    greetings: ['hop! small steps count too.', 'take a breath, pick one thing.', 'ears up — curious what you build.'],
+  },
+  {
+    id: 'fox',
+    label: 'Fox',
+    tagline: 'Clever maker, curious spirit',
+    personality: 'Always peering at new links, ideas, and side projects.',
+    bodyColor: '#FCE6D3',
+    strokeColor: '#3B261C',
+    accentColor: '#D46B3E',
+    cheekColor: '#F2B8A2',
+    softBg: '#FCEBE0',
+    greetings: ['sharp ideas today.', 'let’s chase the interesting problem.', 'tiny fox approves this plan.'],
+  },
+  {
+    id: 'penguin',
+    label: 'Penguin',
+    tagline: 'Steady waddle, zero panic',
+    personality: 'Keeps cool during busy weeks and loves neat checklists.',
+    bodyColor: '#303946',
+    strokeColor: '#1B222C',
+    accentColor: '#4E82AD',
+    cheekColor: '#F4C6C6',
+    softBg: '#E6EFF8',
+    greetings: ['waddling steadily onward.', 'stay cool. ship one tiny thing.', 'happy flipper flap!'],
+  },
+];
+
+export interface AccessoryMeta {
+  id: CompanionAccessoryId;
+  label: string;
+  unlockRequirement: string;
+  checkUnlocked: (stats: CompanionUnlockStats) => boolean;
+}
+
+export interface EnvironmentMeta {
+  id: CompanionEnvironmentId;
+  label: string;
+  description: string;
+  bgClass: string;
+  unlockRequirement: string;
+  checkUnlocked: (stats: CompanionUnlockStats) => boolean;
+}
+
+export interface CompanionUnlockStats {
+  level: number;
+  completedActivities: number;
+  completedGoals: number;
+  memosCount: number;
+  achievementsCount: number;
+  streakDays: number;
+}
+
+export const COMPANION_ACCESSORIES: AccessoryMeta[] = [
+  {
+    id: 'sprout',
+    label: 'Tiny Sprout',
+    unlockRequirement: 'Complete 1 activity',
+    checkUnlocked: (s) => s.completedActivities >= 1,
+  },
+  {
+    id: 'scarf',
+    label: 'Cozy Scarf',
+    unlockRequirement: 'Write 1 memo or reach Level 2',
+    checkUnlocked: (s) => s.memosCount >= 1 || s.level >= 2,
+  },
+  {
+    id: 'glasses',
+    label: 'Round Glasses',
+    unlockRequirement: 'Complete 5 activities',
+    checkUnlocked: (s) => s.completedActivities >= 5,
+  },
+  {
+    id: 'beanie',
+    label: 'Builder Beanie',
+    unlockRequirement: 'Complete 1 goal or reach Level 4',
+    checkUnlocked: (s) => s.completedGoals >= 1 || s.level >= 4,
+  },
+  {
+    id: 'star_pin',
+    label: 'Star Pin',
+    unlockRequirement: 'Reach 2 achievements or Level 6',
+    checkUnlocked: (s) => s.achievementsCount >= 2 || s.level >= 6,
+  },
+];
+
+export const COMPANION_ENVIRONMENTS: EnvironmentMeta[] = [
+  {
+    id: 'cozy_desk',
+    label: 'Cozy Desk',
+    description: 'Warm paper desk where ideas start.',
+    bgClass: 'bg-[#F8F3E8]',
+    unlockRequirement: 'Unlocked by default',
+    checkUnlocked: () => true,
+  },
+  {
+    id: 'sunlit_garden',
+    label: 'Sunlit Garden',
+    description: 'Fresh sage terrace with quiet air.',
+    bgClass: 'bg-[#E7F2E9]',
+    unlockRequirement: '3 completed activities',
+    checkUnlocked: (s) => s.completedActivities >= 3,
+  },
+  {
+    id: 'night_studio',
+    label: 'Late-Night Studio',
+    description: 'Soft window light for deep focus.',
+    bgClass: 'bg-[#E8ECF4]',
+    unlockRequirement: '2 memos or Level 3',
+    checkUnlocked: (s) => s.memosCount >= 2 || s.level >= 3,
+  },
+  {
+    id: 'cloud_rooftop',
+    label: 'Cloud Rooftop',
+    description: 'Golden sky earned through steady arcs.',
+    bgClass: 'bg-[#FAF0D7]',
+    unlockRequirement: '7-day streak or Level 5',
+    checkUnlocked: (s) => s.streakDays >= 7 || s.level >= 5,
+  },
+];
+
+export function createDefaultCompanion(legacyName?: string): CompanionProfile {
+  return {
+    name: (legacyName ?? '').trim().slice(0, 20) || DEFAULT_PET_NAME,
+    species: 'cat',
+    equippedAccessory: null,
+    activeEnvironment: 'cozy_desk',
+    paused: false,
+    floatingEnabled: true,
+    reducedMotion: false,
+    interactionBonusXp: 0,
+    recentEvents: [],
+  };
+}
+
+export function getSpeciesMeta(species: CompanionSpecies): SpeciesMeta {
+  return COMPANION_SPECIES.find((s) => s.id === species) ?? COMPANION_SPECIES[0];
 }
 
 function startOfLocalDay(d: Date): Date {
@@ -40,66 +219,110 @@ function diffDays(from: Date, to: Date): number {
   return Math.max(0, Math.round((startOfLocalDay(to).getTime() - startOfLocalDay(from).getTime()) / msPerDay));
 }
 
-function pickEarliestWorkspaceDate(activities: ActivityRecord[], goals: UserGoal[]): Date | null {
-  const timestamps: number[] = [];
-  for (const act of activities) {
-    const dt = parseDateKey(act.activityDate);
-    if (dt) timestamps.push(dt.getTime());
-    const created = new Date(act.createdAt);
-    if (!Number.isNaN(created.getTime())) timestamps.push(startOfLocalDay(created).getTime());
+function computeStreakDays(completed: ActivityRecord[], referenceDate: Date): number {
+  const dateSet = new Set(completed.map((a) => a.activityDate));
+  if (dateSet.size === 0) return 0;
+  let streak = 0;
+  const cursor = startOfLocalDay(referenceDate);
+  if (!dateSet.has(formatLocalDateKey(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
   }
-  for (const g of goals) {
-    const created = new Date(g.createdAt);
-    if (!Number.isNaN(created.getTime())) timestamps.push(startOfLocalDay(created).getTime());
+  while (dateSet.has(formatLocalDateKey(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
   }
-  if (timestamps.length === 0) return null;
-  return new Date(Math.min(...timestamps));
+  return streak;
+}
+
+export interface CompanionStatus {
+  name: string;
+  species: CompanionSpecies;
+  level: number;
+  totalXp: number;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  levelProgressPct: number;
+  happiness: number; // 0..100
+  energy: number; // 0..100
+  state: CompanionBehaviorState;
+  statusLabel: string;
+  message: string;
+  daysSinceLastActivity: number | null;
+  completedLast7Days: number;
+  completedGoalsCount: number;
+  streakDays: number;
+  unlockedAccessories: CompanionAccessoryId[];
+  unlockedEnvironments: CompanionEnvironmentId[];
+  stageLabel: string;
+  isPaused: boolean;
 }
 
 /**
- * Computes the live companion pet's mood and vitality strictly from real
- * recorded activities and completed goals.
+ * Pure deterministic companion engine.
+ * Driven strictly by real recorded activities, goals, memos, and achievements.
  *
- * Rules:
- * - Grows healthier and "thriving" when activity and goals are moving up.
- * - Gradually becomes sleepy (5-9d) and fading (10-13d) when quiet.
- * - Dies ("deceased") when completed activity is zero for 14+ days (two weeks).
- * - Comes right back to life as soon as a new activity is completed.
+ * Key product guarantee:
+ * - The companion NEVER dies permanently and NEVER uses guilt or distressing imagery.
+ * - Quiet periods gently shift it into SLEEPING or RESTING until you return.
+ * - Break/Pause mode freezes energy decay cleanly while you rest.
  */
-export function computePetStatus(
-  activities: ActivityRecord[],
-  goals: UserGoal[],
-  referenceDate: Date = new Date(),
-  petName: string = DEFAULT_PET_NAME
-): PetStatus {
-  const name = petName.trim() || DEFAULT_PET_NAME;
+export function computeCompanionStatus(params: {
+  activities: ActivityRecord[];
+  goals: UserGoal[];
+  memos?: MemoRecord[];
+  achievements?: AchievementRecord[];
+  profile?: CompanionProfile;
+  referenceDate?: Date;
+}): CompanionStatus {
+  const {
+    activities,
+    goals,
+    memos = [],
+    achievements = [],
+    referenceDate = new Date(),
+  } = params;
+  const profile = params.profile ?? createDefaultCompanion();
+  const species = getSpeciesMeta(profile.species);
+  const name = profile.name.trim() || DEFAULT_PET_NAME;
   const today = startOfLocalDay(referenceDate);
-  const completedActivities = activities.filter((a) => a.completed);
-  const completedGoalsCount = goals.filter((g) => g.status === 'completed').length;
 
-  // Rolling 7-day vs previous 7-day momentum
+  const completed = activities.filter((a) => a.completed);
+  const milestoneCount = completed.filter((a) => a.isMilestone).length;
+  const completedGoalsCount = goals.filter((g) => g.status === 'completed').length;
+  const streakDays = computeStreakDays(completed, today);
+
+  // XP strictly derived from real actions (plus tiny capped pet interaction bonus)
+  const totalXp =
+    completed.length * 20 +
+    milestoneCount * 25 +
+    memos.length * 12 +
+    completedGoalsCount * 60 +
+    achievements.length * 35 +
+    Math.min(100, Math.max(0, profile.interactionBonusXp || 0));
+
+  // Progressive level curve: each level needs 100 + (level-1)*40 XP
+  let level = 1;
+  let remaining = totalXp;
+  let needed = 100;
+  while (remaining >= needed && level < 50) {
+    remaining -= needed;
+    level += 1;
+    needed = 100 + (level - 1) * 40;
+  }
+  const levelProgressPct = Math.min(100, Math.round((remaining / needed) * 100));
+
+  // Rolling 7-day completions
   const last7Start = new Date(today);
   last7Start.setDate(last7Start.getDate() - 6);
-  const prev7End = new Date(last7Start);
-  prev7End.setDate(prev7End.getDate() - 1);
-  const prev7Start = new Date(prev7End);
-  prev7Start.setDate(prev7Start.getDate() - 6);
-
-  const last7StartKey = formatLocalDateKey(last7Start);
+  const last7Key = formatLocalDateKey(last7Start);
   const todayKey = formatLocalDateKey(today);
-  const prev7StartKey = formatLocalDateKey(prev7Start);
-  const prev7EndKey = formatLocalDateKey(prev7End);
-
-  const completedLast7Days = completedActivities.filter(
-    (a) => a.activityDate >= last7StartKey && a.activityDate <= todayKey
-  ).length;
-  const completedPrev7Days = completedActivities.filter(
-    (a) => a.activityDate >= prev7StartKey && a.activityDate <= prev7EndKey
+  const completedLast7Days = completed.filter(
+    (a) => a.activityDate >= last7Key && a.activityDate <= todayKey
   ).length;
 
-  // Determine most recent completed activity date
+  // Most recent completed activity
   let latestCompletedDate: Date | null = null;
-  for (const act of completedActivities) {
+  for (const act of completed) {
     const dt = parseDateKey(act.activityDate);
     if (!dt) continue;
     if (!latestCompletedDate || dt.getTime() > latestCompletedDate.getTime()) {
@@ -107,185 +330,149 @@ export function computePetStatus(
     }
   }
 
-  // Brand-new account with zero recorded activities ever
-  if (!latestCompletedDate) {
-    const earliest = pickEarliestWorkspaceDate(activities, goals);
-    const daysWaiting = earliest ? diffDays(earliest, today) : 0;
+  const daysSince = latestCompletedDate ? diffDays(latestCompletedDate, today) : null;
 
-    // If an existing workspace has been sitting with zero completed activity for 14+ days -> deceased
-    if (earliest && daysWaiting >= PET_INACTIVITY_DEATH_DAYS) {
-      return {
-        mood: 'deceased',
-        vitality: 0,
-        isAlive: false,
-        isNewUser: false,
-        daysSinceLastActivity: daysWaiting,
-        daysUntilFadingOut: 0,
-        completedLast7Days: 0,
-        completedPrev7Days: 0,
-        completedGoalsCount,
-        statusLabel: 'Gone quiet',
-        message: `${name} has faded after ${daysWaiting} days without completed activity. Complete one activity to revive ${name}.`,
-        stageLabel: 'Resting spirit',
-      };
-    }
+  const unlockStats: CompanionUnlockStats = {
+    level,
+    completedActivities: completed.length,
+    completedGoals: completedGoalsCount,
+    memosCount: memos.length,
+    achievementsCount: achievements.length,
+    streakDays,
+  };
 
-    if (daysWaiting >= 10) {
-      const remaining = Math.max(1, PET_INACTIVITY_DEATH_DAYS - daysWaiting);
-      return {
-        mood: 'fading',
-        vitality: Math.max(10, 30 - (daysWaiting - 10) * 6),
-        isAlive: true,
-        isNewUser: true,
-        daysSinceLastActivity: daysWaiting,
-        daysUntilFadingOut: remaining,
-        completedLast7Days: 0,
-        completedPrev7Days: 0,
-        completedGoalsCount,
-        statusLabel: 'Fading',
-        message: `${name} needs a spark — ${remaining} ${remaining === 1 ? 'day' : 'days'} left before fading out.`,
-        stageLabel: 'Seedling',
-      };
-    }
+  const unlockedAccessories = COMPANION_ACCESSORIES.filter((a) => a.checkUnlocked(unlockStats)).map(
+    (a) => a.id
+  );
+  const unlockedEnvironments = COMPANION_ENVIRONMENTS.filter((e) =>
+    e.checkUnlocked(unlockStats)
+  ).map((e) => e.id);
 
-    if (daysWaiting >= 5) {
-      return {
-        mood: 'sleepy',
-        vitality: 44,
-        isAlive: true,
-        isNewUser: true,
-        daysSinceLastActivity: daysWaiting,
-        daysUntilFadingOut: PET_INACTIVITY_DEATH_DAYS - daysWaiting,
-        completedLast7Days: 0,
-        completedPrev7Days: 0,
-        completedGoalsCount,
-        statusLabel: 'Sleepy',
-        message: `${name} is waiting quietly. Complete your first activity to wake it up.`,
-        stageLabel: 'Seedling',
-      };
-    }
-
-    return {
-      mood: 'alive',
-      vitality: completedGoalsCount > 0 ? 78 : 65,
-      isAlive: true,
-      isNewUser: true,
-      daysSinceLastActivity: null,
-      daysUntilFadingOut: PET_INACTIVITY_DEATH_DAYS - daysWaiting,
-      completedLast7Days: 0,
-      completedPrev7Days: 0,
-      completedGoalsCount,
-      statusLabel: 'Awake & ready',
-      message: `${name} lives on your momentum. Complete activities and goals to help it thrive.`,
-      stageLabel: 'Hatchling',
-    };
-  }
-
-  const daysSince = diffDays(latestCompletedDate, today);
-  const daysUntilFadingOut = Math.max(0, PET_INACTIVITY_DEATH_DAYS - daysSince);
-  const momentumUp =
-    completedLast7Days > completedPrev7Days || completedLast7Days >= 3 || completedGoalsCount >= 1;
-
-  // Stage grows smoothly with total completed activities
-  const totalDone = completedActivities.length + completedGoalsCount * 2;
   const stageLabel =
-    totalDone >= 25
-      ? 'Full bloom'
-      : totalDone >= 10
-        ? 'Growing arc'
-        : totalDone >= 3
-          ? 'Sprout'
-          : 'Hatchling';
+    level >= 8 ? 'Seasoned guide' : level >= 5 ? 'Steady builder' : level >= 3 ? 'Rising spark' : 'Fresh companion';
 
-  // Rule: Zero completed activity for 14+ days (two full weeks) => dead
-  if (daysSince >= PET_INACTIVITY_DEATH_DAYS) {
+  // Pause / Break mode — calm, zero guilt
+  if (profile.paused) {
     return {
-      mood: 'deceased',
-      vitality: 0,
-      isAlive: false,
-      isNewUser: false,
+      name,
+      species: profile.species,
+      level,
+      totalXp,
+      xpIntoLevel: remaining,
+      xpForNextLevel: needed,
+      levelProgressPct,
+      happiness: 75,
+      energy: 80,
+      state: 'RESTING',
+      statusLabel: 'On break',
+      message: profile.pauseNote?.trim() || `${name} is resting comfortably while you take a break.`,
       daysSinceLastActivity: daysSince,
-      daysUntilFadingOut: 0,
       completedLast7Days,
-      completedPrev7Days,
       completedGoalsCount,
-      statusLabel: 'Deceased',
-      message: `${name} faded after ${daysSince} days of zero activity. Complete one activity to bring ${name} back to life.`,
-      stageLabel: 'Resting spirit',
-    };
-  }
-
-  if (daysSince >= 10) {
-    const vitality = Math.max(8, Math.round(28 - (daysSince - 10) * 6));
-    return {
-      mood: 'fading',
-      vitality,
-      isAlive: true,
-      isNewUser: false,
-      daysSinceLastActivity: daysSince,
-      daysUntilFadingOut,
-      completedLast7Days,
-      completedPrev7Days,
-      completedGoalsCount,
-      statusLabel: 'Fading',
-      message: `${daysUntilFadingOut} ${daysUntilFadingOut === 1 ? 'day' : 'days'} left before ${name} fades out. One small step brings energy right back.`,
+      streakDays,
+      unlockedAccessories,
+      unlockedEnvironments,
       stageLabel,
+      isPaused: true,
     };
   }
 
-  if (daysSince >= 5) {
-    const vitality = Math.max(30, Math.round(54 - (daysSince - 5) * 5));
-    return {
-      mood: 'sleepy',
-      vitality,
-      isAlive: true,
-      isNewUser: false,
-      daysSinceLastActivity: daysSince,
-      daysUntilFadingOut,
-      completedLast7Days,
-      completedPrev7Days,
-      completedGoalsCount,
-      statusLabel: 'Sleepy',
-      message: `${name} has been resting for ${daysSince} days. Log a quick win to perk ${name} up.`,
-      stageLabel,
-    };
+  let state: CompanionBehaviorState = 'IDLE';
+  let happiness = 68;
+  let energy = 72;
+  let statusLabel = 'Curious & ready';
+  let message = `${name} is hanging around your workspace. Check off an activity or write a memo to earn XP.`;
+
+  if (daysSince === null) {
+    if (memos.length > 0 || completedGoalsCount > 0) {
+      state = 'HAPPY';
+      happiness = 82;
+      energy = 80;
+      statusLabel = 'Warming up';
+      message = `${name} loves your early notes. Complete one activity to kick off your streak.`;
+    } else {
+      state = 'CURIOUS';
+      happiness = 72;
+      energy = 78;
+      statusLabel = 'Curious & ready';
+      message = `${name} is excited to move around with you. Start with one small step today.`;
+    }
+  } else if (daysSince === 0 && (completedLast7Days >= 3 || milestoneCount > 0)) {
+    state = 'HAPPY';
+    happiness = Math.min(100, 86 + Math.min(14, completedLast7Days * 2));
+    energy = Math.min(100, 84 + Math.min(16, streakDays * 2));
+    statusLabel = 'Energized';
+    message = `${name} is thriving with you today! ${streakDays > 1 ? `${streakDays}-day rhythm going strong.` : 'Nice momentum.'}`;
+  } else if (daysSince <= 1) {
+    state = 'WALKING';
+    happiness = 80;
+    energy = 78;
+    statusLabel = 'Active & playful';
+    message = `${name} is wandering happily around your desk after your recent progress.`;
+  } else if (daysSince <= 4) {
+    state = 'SITTING';
+    happiness = 68;
+    energy = 64;
+    statusLabel = 'Calm & waiting';
+    message = `${name} is relaxing nearby. One tiny step keeps the momentum cozy.`;
+  } else if (daysSince <= 9) {
+    state = 'SLEEPING';
+    happiness = 54;
+    energy = 42;
+    statusLabel = 'Sleepy';
+    message = `${name} curled up for a nap while things are quiet. No rush — tap in when ready.`;
+  } else {
+    state = 'RESTING';
+    happiness = 46;
+    energy = 32;
+    statusLabel = 'Resting quietly';
+    message = `${name} is taking a quiet recharge while you’re away. Complete any small step to wake right up.`;
   }
 
-  if (daysSince <= 1 && (momentumUp || completedLast7Days >= 2)) {
-    const boost = Math.min(20, completedLast7Days * 3 + completedGoalsCount * 4);
-    const vitality = Math.min(100, 80 + boost);
-    return {
-      mood: 'thriving',
-      vitality,
-      isAlive: true,
-      isNewUser: false,
-      daysSinceLastActivity: daysSince,
-      daysUntilFadingOut,
-      completedLast7Days,
-      completedPrev7Days,
-      completedGoalsCount,
-      statusLabel: 'Thriving',
-      message: `${name} is beaming! Your recent activity and goals keep its energy climbing.`,
-      stageLabel,
-    };
-  }
-
-  const vitality = Math.max(56, Math.min(79, 76 - daysSince * 4 + Math.min(8, completedLast7Days * 2)));
   return {
-    mood: 'alive',
-    vitality,
-    isAlive: true,
-    isNewUser: false,
+    name,
+    species: profile.species,
+    level,
+    totalXp,
+    xpIntoLevel: remaining,
+    xpForNextLevel: needed,
+    levelProgressPct,
+    happiness,
+    energy,
+    state,
+    statusLabel,
+    message,
     daysSinceLastActivity: daysSince,
-    daysUntilFadingOut,
     completedLast7Days,
-    completedPrev7Days,
     completedGoalsCount,
-    statusLabel: 'Alive & steady',
-    message:
-      daysSince === 0
-        ? `${name} loved today's progress. Keep the steady pace going.`
-        : `${name} is doing well (${daysSince}d since last completion).`,
+    streakDays,
+    unlockedAccessories,
+    unlockedEnvironments,
     stageLabel,
+    isPaused: false,
+  };
+}
+
+// Legacy adapter preserved for unit tests & backward compatibility checks
+export function computePetStatus(
+  activities: ActivityRecord[],
+  goals: UserGoal[],
+  referenceDate: Date = new Date(),
+  petName: string = DEFAULT_PET_NAME
+) {
+  const status = computeCompanionStatus({
+    activities,
+    goals,
+    referenceDate,
+    profile: createDefaultCompanion(petName),
+  });
+  return {
+    ...status,
+    mood: status.state.toLowerCase(),
+    vitality: status.happiness,
+    isAlive: true,
+    isNewUser: status.daysSinceLastActivity === null,
+    daysUntilFadingOut: null,
+    completedPrev7Days: 0,
   };
 }

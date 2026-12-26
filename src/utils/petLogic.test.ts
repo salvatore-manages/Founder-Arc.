@@ -1,92 +1,138 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computePetStatus } from './petLogic';
-import { ActivityRecord, UserGoal } from '../types/founder';
+import test from 'node:test';
+import { ActivityRecord, MemoRecord, UserGoal } from '../types/founder';
+import {
+  COMPANION_SPECIES,
+  computeCompanionStatus,
+  createDefaultCompanion,
+} from './petLogic';
 
-function makeAct(overrides: Partial<ActivityRecord>): ActivityRecord {
+function makeActivity(daysAgo: number, refDate: Date, overrides: Partial<ActivityRecord> = {}): ActivityRecord {
+  const d = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate() - daysAgo);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const iso = `${y}-${m}-${day}`;
   return {
-    id: overrides.id ?? 'a1',
-    title: overrides.title ?? 'Task',
-    category: overrides.category ?? 'Projects',
-    activityDate: overrides.activityDate ?? '2026-12-25',
-    priority: overrides.priority ?? 'medium',
-    completed: overrides.completed ?? true,
-    createdAt: overrides.createdAt ?? '2026-12-25T08:00:00.000Z',
+    id: `act-${daysAgo}-${Math.random().toString(16).slice(2, 6)}`,
+    title: 'Ship update',
+    category: 'Projects',
+    activityDate: iso,
+    priority: 'medium',
+    completed: true,
+    completedAt: d.toISOString(),
+    createdAt: d.toISOString(),
+    ...overrides,
   };
 }
 
-function makeGoal(status: UserGoal['status'] = 'active', createdAt = '2026-12-20T08:00:00.000Z'): UserGoal {
+function makeMemo(daysAgo: number, refDate: Date): MemoRecord {
+  const d = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate() - daysAgo);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
   return {
-    id: 'g1',
-    title: 'Ship beta',
+    id: `memo-${daysAgo}`,
+    title: 'Build log',
+    body: 'Shipped something real.',
+    memoDate: `${y}-${m}-${day}`,
+    tags: [],
+    externalUrls: [],
+    isFavorite: false,
+    images: [],
+    createdAt: d.toISOString(),
+  };
+}
+
+function makeGoal(status: UserGoal['status'] = 'completed'): UserGoal {
+  return {
+    id: 'goal-1',
+    title: 'Launch beta',
     category: 'Projects',
     status,
     priority: 'high',
     source: 'manual',
-    createdAt,
+    createdAt: new Date('2026-12-01T10:00:00Z').toISOString(),
   };
 }
 
-test('computePetStatus welcomes a brand-new user with an alive companion instead of killing it on day zero', () => {
-  const ref = new Date(2026, 11, 25);
-  const status = computePetStatus([], [], ref, 'Mochi');
-  assert.equal(status.isAlive, true);
-  assert.equal(status.mood, 'alive');
-  assert.equal(status.isNewUser, true);
-  assert.ok(status.vitality >= 60);
+test('all 5 original companion species exist with unique identities', () => {
+  const ids = COMPANION_SPECIES.map((s) => s.id);
+  assert.deepEqual(ids, ['cat', 'dog', 'bunny', 'fox', 'penguin']);
 });
 
-test('computePetStatus becomes thriving when recent activity and goals are moving up', () => {
-  const ref = new Date(2026, 11, 25);
-  const activities = [
-    makeAct({ id: '1', activityDate: '2026-12-25', completed: true }),
-    makeAct({ id: '2', activityDate: '2026-12-24', completed: true }),
-    makeAct({ id: '3', activityDate: '2026-12-23', completed: true }),
-  ];
-  const status = computePetStatus(activities, [makeGoal('completed')], ref, 'Mochi');
-  assert.equal(status.mood, 'thriving');
-  assert.equal(status.isAlive, true);
-  assert.ok(status.vitality >= 85);
+test('brand-new user starts with a curious, healthy companion', () => {
+  const ref = new Date('2026-12-25T12:00:00Z');
+  const status = computeCompanionStatus({
+    activities: [],
+    goals: [],
+    referenceDate: ref,
+  });
+  assert.equal(status.state, 'CURIOUS');
+  assert.equal(status.level, 1);
+  assert.equal(status.totalXp, 0);
+  assert.ok(status.happiness >= 65);
+  assert.ok(status.unlockedEnvironments.includes('cozy_desk'));
 });
 
-test('computePetStatus gets sleepy after 5-9 quiet days and fading after 10-13 quiet days', () => {
-  const ref = new Date(2026, 11, 25);
-  const sleepy = computePetStatus([makeAct({ activityDate: '2026-12-19' })], [], ref);
-  assert.equal(sleepy.mood, 'sleepy');
-  assert.equal(sleepy.daysSinceLastActivity, 6);
-  assert.equal(sleepy.isAlive, true);
+test('XP, levels, accessories, and environments unlock from real records', () => {
+  const ref = new Date('2026-12-25T12:00:00Z');
+  const activities = [0, 1, 2, 3, 4].map((d) => makeActivity(d, ref));
+  const memos = [makeMemo(0, ref), makeMemo(1, ref)];
+  const goals = [makeGoal('completed')];
 
-  const fading = computePetStatus([makeAct({ activityDate: '2026-12-13' })], [], ref);
-  assert.equal(fading.mood, 'fading');
-  assert.equal(fading.daysSinceLastActivity, 12);
-  assert.equal(fading.daysUntilFadingOut, 2);
-  assert.equal(fading.isAlive, true);
+  const status = computeCompanionStatus({
+    activities,
+    goals,
+    memos,
+    achievements: [{ id: 'a1', title: 'First ship', achievedOn: '2026-12-24', createdAt: ref.toISOString() }, { id: 'a2', title: 'Second ship', achievedOn: '2026-12-25', createdAt: ref.toISOString() }],
+    referenceDate: ref,
+  });
+
+  // 5*20 + 2*12 + 60 + 2*35 = 100 + 24 + 60 + 70 = 254 XP -> Level 3 (100 + 140 = 240)
+  assert.equal(status.totalXp, 254);
+  assert.equal(status.level, 3);
+  assert.equal(status.state, 'HAPPY');
+  assert.ok(status.unlockedAccessories.includes('sprout'));
+  assert.ok(status.unlockedAccessories.includes('scarf'));
+  assert.ok(status.unlockedAccessories.includes('glasses'));
+  assert.ok(status.unlockedAccessories.includes('beanie'));
+  assert.ok(status.unlockedAccessories.includes('star_pin'));
+  assert.ok(status.unlockedEnvironments.includes('sunlit_garden'));
+  assert.ok(status.unlockedEnvironments.includes('night_studio'));
 });
 
-test('computePetStatus dies when completed activity is zero for 14 or more days (two weeks)', () => {
-  const ref = new Date(2026, 11, 25);
-  const deadExact = computePetStatus([makeAct({ activityDate: '2026-12-11' })], [], ref, 'Mochi');
-  assert.equal(deadExact.mood, 'deceased');
-  assert.equal(deadExact.isAlive, false);
-  assert.equal(deadExact.vitality, 0);
-  assert.equal(deadExact.daysSinceLastActivity, 14);
+test('long inactivity gently shifts companion to SLEEPING or RESTING and never kills it permanently', () => {
+  const ref = new Date('2026-12-25T12:00:00Z');
+  const sleeping = computeCompanionStatus({
+    activities: [makeActivity(7, ref)],
+    goals: [],
+    referenceDate: ref,
+  });
+  assert.equal(sleeping.state, 'SLEEPING');
+  assert.ok(sleeping.energy > 0);
 
-  const deadNoCompletedOldGoal = computePetStatus([], [makeGoal('active', '2026-12-01T08:00:00.000Z')], ref);
-  assert.equal(deadNoCompletedOldGoal.mood, 'deceased');
-  assert.equal(deadNoCompletedOldGoal.isAlive, false);
+  const resting = computeCompanionStatus({
+    activities: [makeActivity(30, ref)],
+    goals: [],
+    referenceDate: ref,
+  });
+  assert.equal(resting.state, 'RESTING');
+  assert.ok(resting.happiness > 0);
+  assert.ok(resting.energy > 0);
 });
 
-test('computePetStatus revives immediately once a new activity is completed', () => {
-  const ref = new Date(2026, 11, 25);
-  const revived = computePetStatus(
-    [
-      makeAct({ id: 'old', activityDate: '2026-11-01', completed: true }),
-      makeAct({ id: 'new', activityDate: '2026-12-25', completed: true }),
-    ],
-    [],
-    ref
-  );
-  assert.equal(revived.isAlive, true);
-  assert.equal(revived.mood, 'thriving');
-  assert.equal(revived.daysSinceLastActivity, 0);
+test('pause mode keeps companion calmly resting with preserved energy', () => {
+  const ref = new Date('2026-12-25T12:00:00Z');
+  const profile = { ...createDefaultCompanion('Mochi'), paused: true, pauseNote: 'Taking exam week off' };
+  const status = computeCompanionStatus({
+    activities: [makeActivity(20, ref)],
+    goals: [],
+    profile,
+    referenceDate: ref,
+  });
+  assert.equal(status.state, 'RESTING');
+  assert.equal(status.isPaused, true);
+  assert.equal(status.energy, 80);
+  assert.equal(status.message, 'Taking exam week off');
 });

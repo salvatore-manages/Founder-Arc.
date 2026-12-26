@@ -2,6 +2,7 @@ export type PrimaryTab = 'home' | 'memo' | 'more';
 
 export type MoreSectionId =
   | 'hub'
+  | 'companion'
   | 'analytics'
   | 'history'
   | 'weekly'
@@ -27,6 +28,54 @@ export type GraphGranularity = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type GraphRange = '7d' | '14d' | '30d' | '12w' | '12m' | 'yearly';
 
 export type PriorityLevel = 'low' | 'medium' | 'high';
+
+export type CompanionSpecies = 'cat' | 'dog' | 'bunny' | 'fox' | 'penguin';
+
+export type CompanionBehaviorState =
+  | 'IDLE'
+  | 'WALKING'
+  | 'SITTING'
+  | 'SLEEPING'
+  | 'HAPPY'
+  | 'CURIOUS'
+  | 'CELEBRATING'
+  | 'RESTING';
+
+export type CompanionAccessoryId =
+  | 'scarf'
+  | 'glasses'
+  | 'beanie'
+  | 'star_pin'
+  | 'sprout';
+
+export type CompanionEnvironmentId =
+  | 'cozy_desk'
+  | 'sunlit_garden'
+  | 'night_studio'
+  | 'cloud_rooftop';
+
+export interface CompanionEventRecord {
+  id: string;
+  label: string;
+  xpEarned: number;
+  createdAt: string;
+}
+
+export interface CompanionProfile {
+  name: string;
+  species: CompanionSpecies;
+  equippedAccessory: CompanionAccessoryId | null;
+  activeEnvironment: CompanionEnvironmentId;
+  paused: boolean;
+  pauseNote?: string;
+  floatingEnabled: boolean;
+  reducedMotion: boolean;
+  interactionBonusXp: number;
+  lastInteractionAt?: string;
+  recentEvents: CompanionEventRecord[];
+}
+
+export type ReminderTone = 'playful' | 'gentle' | 'direct';
 
 export type RoleOption =
   | 'Student'
@@ -105,6 +154,11 @@ export interface DashboardPreferences {
   benchmarkingOptIn: boolean;
   analyticsConsent: boolean;
   petName?: string;
+  companion?: CompanionProfile;
+  reminderTimezone?: string;
+  quietHoursStart?: string;
+  quietHoursEnd?: string;
+  reminderTone?: ReminderTone;
 }
 
 export interface UserGoal {

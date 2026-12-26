@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, ChevronDown, ChevronUp, Search } from 'lucide-react';
-import { TOOL_CATEGORIES } from '../constants/founder';
+import { APP_ASSETS, TOOL_CATEGORIES } from '../constants/founder';
 import {
   AutomationGuideItem,
   FounderToolItem,
   PricingClassification,
 } from '../types/founder';
 import { isValidExternalUrl } from '../utils/founderLogic';
+import { SafeImage } from './SafeImage';
 
 interface ToolsDirectoryProps {
   tools: FounderToolItem[];
@@ -33,11 +35,37 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
   }, [tools, query, selectedCategory, pricingFilter]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      {/* Editorial Workshop Banner */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center pb-5 border-b border-[#181715]/12">
+        <div className="md:col-span-7 space-y-2">
+          <p className="font-mono text-xs uppercase tracking-[0.1em] text-[#6D6960]">
+            Curated shelf · {tools.length} verified tools
+          </p>
+          <h3 className="font-display text-2xl font-bold tracking-[-0.025em] text-[#181715]">
+            A tidy workshop of everyday tools
+          </h3>
+          <p className="text-sm text-[#4B4842] leading-relaxed">
+            Honest picks across AI, code, design, automation, research, and shipping — filtered by
+            category and pricing.
+          </p>
+        </div>
+        <div className="md:col-span-5">
+          <div className="rounded-[22px] overflow-hidden border border-[#181715]/10 bg-[#FBE8DA]">
+            <SafeImage
+              src={APP_ASSETS.toolsWorkshop}
+              alt="Wooden maker shelf holding tools, notebooks, headphones, and a small potted plant"
+              className="w-full h-auto aspect-[4/3] object-cover max-h-[180px]"
+              fallbackLabel="Tools shelf"
+            />
+          </div>
+        </div>
+      </div>
+
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <Search
-            className="w-4 h-4 text-[#8C8A82] absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="w-4 h-4 text-[#7D796F] absolute left-3.5 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <label htmlFor="tools-search" className="sr-only">
@@ -49,7 +77,7 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search tools, features, or tags..."
-            className="w-full min-h-[42px] pl-10 pr-4 rounded-xl border border-[#DFDBD2] bg-white text-sm focus:border-[#4F4186] focus:outline-none"
+            className="w-full min-h-[42px] pl-10 pr-4 rounded-xl border border-[#181715]/14 bg-[#FBF8F1] text-sm focus:bg-white focus:border-[#4B3E7F] focus:outline-none"
           />
         </div>
 
@@ -57,9 +85,9 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
           aria-label="Filter tools by category"
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="min-h-[42px] px-3 rounded-xl border border-[#DFDBD2] bg-white text-sm text-[#1A1A1A]"
+          className="min-h-[42px] px-3 rounded-xl border border-[#181715]/14 bg-[#FBF8F1] text-sm text-[#181715]"
         >
-          <option value="all">All categories (12)</option>
+          <option value="all">All categories ({TOOL_CATEGORIES.length})</option>
           {TOOL_CATEGORIES.map((cat) => (
             <option key={cat} value={cat}>
               {cat}
@@ -71,7 +99,7 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
           aria-label="Filter tools by pricing"
           value={pricingFilter}
           onChange={(e) => setPricingFilter(e.target.value as 'all' | PricingClassification)}
-          className="min-h-[42px] px-3 rounded-xl border border-[#DFDBD2] bg-white text-sm text-[#1A1A1A]"
+          className="min-h-[42px] px-3 rounded-xl border border-[#181715]/14 bg-[#FBF8F1] text-sm text-[#181715]"
         >
           <option value="all">Any pricing</option>
           <option value="Free">Free</option>
@@ -81,7 +109,7 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-[#E6E2D9] p-8 text-center text-sm text-[#6E6D68]">
+        <div className="py-10 text-center text-sm text-[#66625A] border-t border-b border-[#181715]/10">
           No tools matched your search.
         </div>
       ) : (
@@ -91,15 +119,15 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
             return (
               <article
                 key={tool.id}
-                className="bg-white rounded-3xl border border-[#E6E2D9] p-5 sm:p-6 flex flex-col justify-between gap-4"
+                className="bg-[#FBF8F1] rounded-[24px] border border-[#181715]/10 hover:border-[#181715]/24 transition-colors p-5 sm:p-6 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-display text-lg font-semibold text-[#1A1A1A]">
+                      <h3 className="font-display text-lg font-bold text-[#181715]">
                         {tool.name}
                       </h3>
-                      <p className="text-xs text-[#6E6D68]">
+                      <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#6D6960]">
                         {tool.category} · {tool.pricing}
                       </p>
                     </div>
@@ -108,20 +136,22 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Visit ${tool.name} official website`}
-                      className="min-h-[36px] min-w-[36px] rounded-xl hover:bg-[#F4F1EA] flex items-center justify-center text-[#575652] shrink-0"
+                      className="min-h-[36px] min-w-[36px] rounded-xl hover:bg-[#EFECE4] flex items-center justify-center text-[#57544D] shrink-0"
                     >
                       <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                     </a>
                   </div>
-                  <p className="text-sm text-[#4B4B48] leading-relaxed">{tool.description}</p>
+                  <p className="text-sm text-[#3F3D37] leading-relaxed">{tool.description}</p>
                   {tool.features.length > 0 && (
-                    <p className="text-xs text-[#6E6D68]">
+                    <p className="text-xs text-[#66625A]">
                       Features: {tool.features.join(' · ')}
                     </p>
                   )}
                 </div>
                 {tool.tags.length > 0 && (
-                  <p className="text-xs text-[#8C8A82]">{tool.tags.join(' · ')}</p>
+                  <p className="text-xs text-[#7D796F] pt-2 border-t border-[#181715]/8">
+                    {tool.tags.join(' · ')}
+                  </p>
                 )}
               </article>
             );
@@ -138,100 +168,125 @@ interface AutomationGuidesProps {
 
 export function AutomationGuidesView({ guides }: AutomationGuidesProps) {
   const [expandedId, setExpandedId] = useState<string | null>(guides[0]?.id ?? null);
-  const [difficultyFilter, setDifficultyFilter] = useState<'all' | 'Beginner' | 'Intermediate' | 'Advanced'>('all');
+  const [difficultyFilter, setDifficultyFilter] = useState<
+    'all' | 'Beginner' | 'Intermediate' | 'Advanced'
+  >('all');
 
   const filtered = guides.filter((g) =>
     difficultyFilter === 'all' ? true : g.difficulty === difficultyFilter
   );
 
   return (
-    <div className="space-y-4">
-      <div className="inline-flex p-1 rounded-xl bg-[#EFECE4]">
-        {(['all', 'Beginner', 'Intermediate', 'Advanced'] as const).map((level) => (
-          <button
-            key={level}
-            type="button"
-            onClick={() => setDifficultyFilter(level)}
-            className={`min-h-[36px] px-3 rounded-lg text-xs font-medium capitalize ${
-              difficultyFilter === level ? 'bg-white text-[#1A1A1A]' : 'text-[#575652]'
-            }`}
-          >
-            {level}
-          </button>
-        ))}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#181715]/12">
+        <p className="text-sm text-[#4B4842]">
+          Step-by-step workflows from simple habits to advanced maker pipelines.
+        </p>
+        <div className="inline-flex p-1 rounded-xl bg-[#ECE8DF]">
+          {(['all', 'Beginner', 'Intermediate', 'Advanced'] as const).map((level) => (
+            <button
+              key={level}
+              type="button"
+              onClick={() => setDifficultyFilter(level)}
+              className={`min-h-[34px] px-3 rounded-lg text-xs font-medium capitalize transition-colors ${
+                difficultyFilter === level
+                  ? 'bg-[#FBF8F1] text-[#181715] shadow-xs'
+                  : 'text-[#5D5A52] hover:text-[#181715]'
+              }`}
+            >
+              {level}
+            </button>
+          ))}
+        </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-[#E6E2D9] p-8 text-center text-sm text-[#6E6D68]">
+        <div className="py-10 text-center text-sm text-[#66625A] border-t border-b border-[#181715]/10">
           No guides available for this difficulty level yet.
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-[#181715]/12 border-b border-[#181715]/12">
           {filtered.map((guide) => {
             const expanded = expandedId === guide.id;
             return (
-              <article
-                key={guide.id}
-                className="bg-white rounded-3xl border border-[#E6E2D9] overflow-hidden"
-              >
+              <article key={guide.id} className="overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setExpandedId(expanded ? null : guide.id)}
                   aria-expanded={expanded}
-                  className="w-full p-5 sm:p-6 flex items-start justify-between gap-4 text-left hover:bg-[#FAF8F4]/50 transition-colors"
+                  className="w-full py-5 px-2 flex items-start justify-between gap-4 text-left hover:bg-[#FBF8F1]/60 transition-colors rounded-xl"
                 >
                   <div className="space-y-1">
-                    <h3 className="font-display text-lg font-semibold text-[#1A1A1A]">
+                    <h3 className="font-display text-lg font-bold text-[#181715]">
                       {guide.title}
                     </h3>
-                    <p className="text-xs text-[#6E6D68]">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#6D6960]">
                       {guide.category} · {guide.difficulty} · {guide.pricing}
                     </p>
-                    <p className="text-sm text-[#4B4B48] leading-relaxed pt-1">{guide.summary}</p>
+                    <p className="text-sm text-[#3F3D37] leading-relaxed pt-1">{guide.summary}</p>
                   </div>
                   {expanded ? (
-                    <ChevronUp className="w-5 h-5 text-[#6E6D68] shrink-0 mt-1" aria-hidden="true" />
+                    <ChevronUp className="w-5 h-5 text-[#66625A] shrink-0 mt-1" aria-hidden="true" />
                   ) : (
-                    <ChevronDown className="w-5 h-5 text-[#6E6D68] shrink-0 mt-1" aria-hidden="true" />
+                    <ChevronDown
+                      className="w-5 h-5 text-[#66625A] shrink-0 mt-1"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
 
-                {expanded && (
-                  <div className="px-5 sm:px-6 pb-6 pt-2 border-t border-[#EFECE4] space-y-4">
-                    <div>
-                      <p className="text-xs font-medium text-[#575652] mb-1">Tools required</p>
-                      <p className="text-sm text-[#1A1A1A]">
-                        {guide.toolsRequired.join(' · ')}
-                      </p>
-                    </div>
-                    <div className="space-y-2">
-                      <p className="text-xs font-medium text-[#575652]">Step-by-step instructions</p>
-                      <ol className="list-decimal list-inside space-y-1.5 text-sm text-[#3F3E3A] leading-relaxed">
-                        {guide.steps.map((step, i) => (
-                          <li key={i}>{step}</li>
-                        ))}
-                      </ol>
-                    </div>
-                    {guide.externalLinks.length > 0 && (
-                      <div className="flex flex-wrap gap-3 pt-1">
-                        {guide.externalLinks.map((link) =>
-                          isValidExternalUrl(link.url) ? (
-                            <a
-                              key={link.url}
-                              href={link.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#2C5178] hover:underline"
-                            >
-                              <span>{link.label}</span>
-                              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                            </a>
-                          ) : null
-                        )}
+                <AnimatePresence initial={false}>
+                  {expanded && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="px-2 pb-6 pt-2 space-y-4">
+                        <div className="rounded-2xl bg-[#FBF8F1] border border-[#181715]/10 p-4 space-y-4">
+                          <div>
+                            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#6D6960] mb-1">
+                              Tools required
+                            </p>
+                            <p className="text-sm font-medium text-[#181715]">
+                              {guide.toolsRequired.join(' · ')}
+                            </p>
+                          </div>
+                          <div className="space-y-2">
+                            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#6D6960]">
+                              Step-by-step instructions
+                            </p>
+                            <ol className="list-decimal list-inside space-y-1.5 text-sm text-[#35332E] leading-relaxed">
+                              {guide.steps.map((step, i) => (
+                                <li key={i}>{step}</li>
+                              ))}
+                            </ol>
+                          </div>
+                          {guide.externalLinks.length > 0 && (
+                            <div className="flex flex-wrap gap-3 pt-1">
+                              {guide.externalLinks.map((link) =>
+                                isValidExternalUrl(link.url) ? (
+                                  <a
+                                    key={link.url}
+                                    href={link.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#284D74] hover:underline"
+                                  >
+                                    <span>{link.label}</span>
+                                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </a>
+                                ) : null
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </article>
             );
           })}

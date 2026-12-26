@@ -6,6 +6,7 @@ import {
   FounderToolItem,
   InterestOption,
   OnboardingAnswers,
+  ReminderTone,
   RoleOption,
   ToolCategory,
   TrackOption,
@@ -14,9 +15,35 @@ import {
 
 export const APP_ASSETS = {
   loginHero: '/src/assets/images/founder_arc_login_hero_1798216042764.jpg',
+  studioHero: '/src/assets/images/arc_studio_hero_1798262760663.jpg',
   emptyState: '/src/assets/images/founder_arc_empty_state_1798216042968.jpg',
-  memoDesk: '/src/assets/images/founder_arc_memo_desk_1798216042282.jpg',
+  memoDesk: '/src/assets/images/arc_memo_journal_1798262762481.jpg',
+  toolsWorkshop: '/src/assets/images/arc_tools_workshop_1798262762995.jpg',
+  nightStudio: '/src/assets/images/arc_night_studio_1798262763908.jpg',
 } as const;
+
+export const REMINDER_TONE_MESSAGES: Record<ReminderTone, string[]> = {
+  playful: [
+    'Bro, your goals are not going to complete themselves.',
+    'Wake up, founder. We have things to build.',
+    'Okay, main character, back to building.',
+    'Small W. Big plans.',
+    'Your little companion is ready for today’s adventure.',
+    'Your future self is waiting for today’s progress.',
+  ],
+  gentle: [
+    'Whenever you are ready, pick one calm step for today.',
+    'Small steady steps compound quietly. What matters most right now?',
+    'A quick check-in to protect the work you care about.',
+    'Your workspace is quiet and ready when you are.',
+  ],
+  direct: [
+    'Check-in time: review your top priority and start.',
+    'Open your daily list and complete one planned task.',
+    'Scheduled reminder: protect your build block.',
+    'Progress check: log what you shipped today.',
+  ],
+};
 
 export const ROLE_OPTIONS: RoleOption[] = [
   'Student',
@@ -92,7 +119,7 @@ export const DASHBOARD_PREFERENCE_OPTIONS: {
 }[] = [
   {
     value: 'Minimal',
-    summary: 'Quiet spacing, warm monochrome surfaces, and essentials only.',
+    summary: 'Quiet spacing, warm paper surfaces, and essentials only.',
     accentNote: 'Low visual noise',
   },
   {
@@ -102,7 +129,7 @@ export const DASHBOARD_PREFERENCE_OPTIONS: {
   },
   {
     value: 'Colorful and Organized',
-    summary: 'Distinct soft lavender, blue, sage, and sand section tints.',
+    summary: 'Distinct soft lavender, blue, sage, orange, and yellow zones.',
     accentNote: 'Color-coded clarity',
   },
   {
@@ -167,7 +194,7 @@ export const DISCOVER_RESOURCES: DiscoverResource[] = [
   {
     id: 'res-design-critique',
     title: 'Running Calm Solo Design Critiques',
-    source: 'Studio Field Guide',
+    source: 'Laws of UX',
     summary: 'Review your own prototypes objectively before handing them to early testers or collaborators.',
     readTime: '6 min read',
     interests: ['Design', 'Filmmaking', 'Marketing'],
@@ -184,7 +211,7 @@ export const DISCOVER_RESOURCES: DiscoverResource[] = [
   },
 ];
 
-// Curated fallback entries with verified official URLs and pricing classifications.
+// Curated founder tools with verified official URLs and accurate pricing classifications.
 export const CURATED_FOUNDER_TOOLS: FounderToolItem[] = [
   {
     id: 'tool-claude',
@@ -195,6 +222,16 @@ export const CURATED_FOUNDER_TOOLS: FounderToolItem[] = [
     pricing: 'Freemium',
     features: ['Long-context document reading', 'Coding assistance', 'Artifacts preview'],
     tags: ['writing', 'reasoning', 'research'],
+  },
+  {
+    id: 'tool-huggingface',
+    name: 'Hugging Face',
+    description: 'Open-source hub for machine learning models, datasets, and interactive demos.',
+    category: 'AI Tools',
+    websiteUrl: 'https://huggingface.co',
+    pricing: 'Freemium',
+    features: ['Model & dataset registry', 'Spaces hosting', 'Transformers library'],
+    tags: ['ml', 'open-source', 'datasets'],
   },
   {
     id: 'tool-github',
@@ -215,6 +252,26 @@ export const CURATED_FOUNDER_TOOLS: FounderToolItem[] = [
     pricing: 'Free',
     features: ['Rich extension ecosystem', 'Integrated terminal', 'Remote dev support'],
     tags: ['editor', 'typescript', 'python'],
+  },
+  {
+    id: 'tool-supabase',
+    name: 'Supabase',
+    description: 'Open-source Postgres developer platform with authentication, storage, and edge functions.',
+    category: 'Coding and Development',
+    websiteUrl: 'https://supabase.com',
+    pricing: 'Freemium',
+    features: ['Managed Postgres', 'Row-level security', 'Auth & file storage'],
+    tags: ['database', 'postgres', 'backend'],
+  },
+  {
+    id: 'tool-vercel',
+    name: 'Vercel',
+    description: 'Frontend cloud platform with instant Git deployments, previews, and edge hosting.',
+    category: 'Coding and Development',
+    websiteUrl: 'https://vercel.com',
+    pricing: 'Freemium',
+    features: ['Preview URLs per branch', 'Global CDN', 'Serverless functions'],
+    tags: ['hosting', 'deployment', 'web'],
   },
   {
     id: 'tool-owasp-zap',
@@ -267,6 +324,16 @@ export const CURATED_FOUNDER_TOOLS: FounderToolItem[] = [
     tags: ['ui', 'prototyping', 'design-systems'],
   },
   {
+    id: 'tool-excalidraw',
+    name: 'Excalidraw',
+    description: 'Virtual hand-drawn whiteboard for sketching architecture, flows, and rough ideas fast.',
+    category: 'Design',
+    websiteUrl: 'https://excalidraw.com',
+    pricing: 'Freemium',
+    features: ['Hand-drawn sketch style', 'End-to-end encrypted sharing', 'PNG/SVG export'],
+    tags: ['whiteboard', 'diagrams', 'sketching'],
+  },
+  {
     id: 'tool-davinci-resolve',
     name: 'DaVinci Resolve',
     description: 'Professional video editing, color grading, and audio post-production suite.',
@@ -277,6 +344,16 @@ export const CURATED_FOUNDER_TOOLS: FounderToolItem[] = [
     tags: ['video', 'color', 'filmmaking'],
   },
   {
+    id: 'tool-obs',
+    name: 'OBS Studio',
+    description: 'Free open-source software for screen recording, product demos, and live streaming.',
+    category: 'Video Editing',
+    websiteUrl: 'https://obsproject.com',
+    pricing: 'Free',
+    features: ['Scene mixing', 'Local HD recording', 'Plugin ecosystem'],
+    tags: ['recording', 'demos', 'open-source'],
+  },
+  {
     id: 'tool-plausible',
     name: 'Plausible Analytics',
     description: 'Privacy-friendly, lightweight web analytics without invasive tracking cookies.',
@@ -285,6 +362,16 @@ export const CURATED_FOUNDER_TOOLS: FounderToolItem[] = [
     pricing: 'Paid',
     features: ['Cookie-free tracking', 'Simple single-page view', 'Goal conversion events'],
     tags: ['analytics', 'privacy', 'growth'],
+  },
+  {
+    id: 'tool-buttondown',
+    name: 'Buttondown',
+    description: 'Simple, focused email newsletter platform built for independent writers and makers.',
+    category: 'Marketing',
+    websiteUrl: 'https://buttondown.com',
+    pricing: 'Freemium',
+    features: ['Markdown editor', 'Archive hosting', 'API & webhook automation'],
+    tags: ['newsletter', 'writing', 'audience'],
   },
   {
     id: 'tool-obsidian',
@@ -317,6 +404,16 @@ export const CURATED_FOUNDER_TOOLS: FounderToolItem[] = [
     tags: ['payments', 'billing', 'saas'],
   },
   {
+    id: 'tool-wave',
+    name: 'Wave',
+    description: 'Accounting and invoicing tools designed for freelancers and early-stage businesses.',
+    category: 'Finance',
+    websiteUrl: 'https://www.waveapps.com',
+    pricing: 'Freemium',
+    features: ['Simple invoicing', 'Expense categorization', 'Tax-ready reports'],
+    tags: ['accounting', 'invoices', 'budgeting'],
+  },
+  {
     id: 'tool-yc-library',
     name: 'YC Startup Library',
     description: 'Free archive of practical essays, lectures, and templates for early-stage founders.',
@@ -346,6 +443,16 @@ export const CURATED_FOUNDER_TOOLS: FounderToolItem[] = [
     features: ['Responsive canvas editor', 'Built-in CMS', 'Custom domain publishing'],
     tags: ['websites', 'landing-pages', 'no-code'],
   },
+  {
+    id: 'tool-tally',
+    name: 'Tally',
+    description: 'Clean form builder that works like a doc for waitlists, feedback, and user surveys.',
+    category: 'No-code Development',
+    websiteUrl: 'https://tally.so',
+    pricing: 'Freemium',
+    features: ['Unlimited free forms', 'Conditional logic', 'Webhook integrations'],
+    tags: ['forms', 'feedback', 'waitlists'],
+  },
 ];
 
 export const CURATED_AUTOMATION_GUIDES: AutomationGuideItem[] = [
@@ -374,7 +481,7 @@ export const CURATED_AUTOMATION_GUIDES: AutomationGuideItem[] = [
     summary: 'Turn form submissions and user interview notes into categorized backlog entries automatically.',
     category: 'Business and Startup',
     difficulty: 'Beginner',
-    toolsRequired: ['Web form', 'Issue tracker (Linear or GitHub Issues)', 'Zapier or n8n'],
+    toolsRequired: ['Tally or web form', 'Issue tracker (Linear or GitHub Issues)', 'Zapier or n8n'],
     steps: [
       'Keep your feedback form to three questions: what were you trying to do, where did you get stuck, and optional email.',
       'Configure a webhook trigger on form submission inside your automation runner.',
@@ -386,6 +493,24 @@ export const CURATED_AUTOMATION_GUIDES: AutomationGuideItem[] = [
       { label: 'GitHub Issues Docs', url: 'https://docs.github.com/en/issues' },
     ],
     pricing: 'Freemium',
+  },
+  {
+    id: 'guide-research-inbox',
+    title: 'Quiet Research Capture & Reading Queue',
+    summary: 'Stop losing useful papers and articles across browser tabs by routing saved links to one clean queue.',
+    category: 'Research',
+    difficulty: 'Beginner',
+    toolsRequired: ['Zotero', 'Browser extension', 'Weekly reading block'],
+    steps: [
+      'Install the Zotero Connector browser extension and create collections by active project.',
+      'Whenever you discover a strong paper or essay, clip it straight into your inbox collection and close the tab.',
+      'Pick one dedicated 45-minute reading window each week to annotate two items.',
+      'Save key takeaways as a Memo linked with the original URL.',
+    ],
+    externalLinks: [
+      { label: 'Zotero Quick Start', url: 'https://www.zotero.org/support/quick_start_guide' },
+    ],
+    pricing: 'Free',
   },
   {
     id: 'guide-ci-security-checks',
@@ -412,7 +537,7 @@ export const CURATED_AUTOMATION_GUIDES: AutomationGuideItem[] = [
     summary: 'Write one thoughtful weekly memo and systematically adapt snippets for newsletters, release notes, or scripts.',
     category: 'Marketing',
     difficulty: 'Intermediate',
-    toolsRequired: ['Markdown editor', 'Scheduling tool', 'Optional: Webhook automation'],
+    toolsRequired: ['Markdown editor', 'Buttondown', 'Optional: Webhook automation'],
     steps: [
       'Write one unhurried weekly build log covering a real problem solved and a concrete takeaway.',
       'Highlight two short excerpts: one visual/screenshot update and one lesson learned.',
@@ -425,20 +550,40 @@ export const CURATED_AUTOMATION_GUIDES: AutomationGuideItem[] = [
     pricing: 'Free',
   },
   {
-    id: 'guide-research-inbox',
-    title: 'Quiet Research Capture & Reading Queue',
-    summary: 'Stop losing useful papers and articles across browser tabs by routing saved links to one clean queue.',
-    category: 'Research',
-    difficulty: 'Beginner',
-    toolsRequired: ['Zotero', 'Browser extension', 'Weekly reading block'],
+    id: 'guide-web-push-cron',
+    title: 'Server-Scheduled Web Push Reminders with Deduplication',
+    summary: 'Deliver reliable background notifications with timezone handling, quiet hours, and automatic expired-subscription cleanup.',
+    category: 'Automation',
+    difficulty: 'Advanced',
+    toolsRequired: ['Service Worker', 'VAPID key pair', 'Supabase Edge Functions', 'pg_cron'],
     steps: [
-      'Install the Zotero Connector browser extension and create collections by active project.',
-      'Whenever you discover a strong paper or essay, clip it straight into your inbox collection and close the tab.',
-      'Pick one dedicated 45-minute reading window each week to annotate two items.',
-      'Save key takeaways as a Memo linked with the original URL.',
+      'Generate a VAPID public/private key pair; store only the public key in the client env and keep the private key strictly inside server secrets.',
+      'Register a Service Worker push listener and save each device PushSubscription endpoint under the signed-in user with RLS enabled.',
+      'Schedule a server cron job every 5–15 minutes to convert each user reminder into their local timezone and skip delivery inside configured quiet hours.',
+      'Record a unique delivery key per reminder and local date in a delivery log table to prevent duplicate pushes across retries.',
+      'When a push service responds HTTP 404 or 410, delete that stale subscription row automatically to keep delivery healthy.',
     ],
     externalLinks: [
-      { label: 'Zotero Quick Start', url: 'https://www.zotero.org/support/quick_start_guide' },
+      { label: 'MDN Push API Guide', url: 'https://developer.mozilla.org/en-US/docs/Web/API/Push_API' },
+      { label: 'Supabase Edge Functions', url: 'https://supabase.com/docs/guides/functions' },
+    ],
+    pricing: 'Freemium',
+  },
+  {
+    id: 'guide-offline-first-sync',
+    title: 'Safe Offline-First Sync Queue for Mobile PWAs',
+    summary: 'Allow quick task captures offline without leaking private user data into shared browser caches.',
+    category: 'Coding and Development',
+    difficulty: 'Advanced',
+    toolsRequired: ['Vite PWA / Workbox', 'IndexedDB or localStorage', 'Online event listener'],
+    steps: [
+      'Cache only static app-shell assets (JS, CSS, fonts, icons) in the Service Worker; exclude authenticated API routes from public runtime caching.',
+      'Queue pending offline mutations with client-generated UUIDs so retries remain idempotent and never create duplicate rows.',
+      'Listen for browser online events and replay queued operations sequentially while respecting authentication expiry.',
+      'Clear local offline queues on sign-out so shared devices never bleed drafts between user accounts.',
+    ],
+    externalLinks: [
+      { label: 'Workbox Documentation', url: 'https://developer.chrome.com/docs/workbox/' },
     ],
     pricing: 'Free',
   },

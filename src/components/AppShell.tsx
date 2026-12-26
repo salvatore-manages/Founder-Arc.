@@ -1,6 +1,8 @@
 import { ReactNode } from 'react';
+import { motion } from 'framer-motion';
 import { BookText, Home, MoreHorizontal, Plus } from 'lucide-react';
 import { PrimaryTab } from '../types/founder';
+import { OfflineBanner } from './PWAInstallBanner';
 
 interface AppShellProps {
   activeTab: PrimaryTab;
@@ -22,24 +24,33 @@ export function AppShell({
   children,
 }: AppShellProps) {
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#1A1A1A] flex flex-col">
-      {/* Desktop & Mobile Top Bar (strict 3-zone contract on desktop, compact 56px on mobile) */}
-      <header className="sticky top-0 z-30 h-14 md:h-16 bg-[#FAF8F4]/92 backdrop-blur-md border-b border-[#E6E2D9]">
-        <div className="h-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line brand wordmark */}
+    <div className="min-h-screen bg-[#F6F2EA] text-[#181715] flex flex-col relative">
+      {/* Subtle paper-dot canvas texture in background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 paper-dots opacity-[0.42] -z-10"
+      />
+
+      <OfflineBanner />
+
+      {/* Top Navigation Bar — clean editorial 3-zone header */}
+      <header className="sticky top-0 z-30 h-14 md:h-16 bg-[#F6F2EA]/90 backdrop-blur-md border-b border-[#181715]/10">
+        <div className="h-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
+          {/* Brand wordmark with warm maker dot */}
           <button
             type="button"
             onClick={() => onSelectTab('home')}
-            className="font-display font-bold text-lg tracking-[-0.02em] text-[#1A1A1A] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4F4186] rounded"
+            className="inline-flex items-center gap-1.5 font-display font-bold text-lg tracking-[-0.03em] text-[#181715] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4B3E7F] rounded"
           >
-            FOUNDER ARC.
+            <span>FOUNDER ARC</span>
+            <span
+              aria-hidden="true"
+              className="w-2 h-2 rounded-full bg-[#E8835A] inline-block translate-y-[1px]"
+            />
           </button>
 
-          {/* Zone 2: Exactly 3 primary nav links on desktop */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-8"
-          >
+          {/* Desktop Primary Nav with shared Framer Motion underline */}
+          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-9">
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -48,17 +59,19 @@ export function AppShell({
                   type="button"
                   onClick={() => onSelectTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative min-h-[40px] px-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`relative min-h-[42px] px-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'text-[#1A1A1A]'
-                      : 'text-[#6E6D68] hover:text-[#1A1A1A]'
+                      ? 'text-[#181715]'
+                      : 'text-[#66625A] hover:text-[#181715]'
                   }`}
                 >
                   {item.label}
                   {isActive && (
-                    <span
+                    <motion.span
+                      layoutId="desktop-nav-underline"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                       aria-hidden="true"
-                      className="absolute bottom-1 left-0 right-0 h-[2px] rounded-full bg-[#4F4186]"
+                      className="absolute bottom-1 left-0 right-0 h-[2.5px] rounded-full bg-[#E8835A]"
                     />
                   )}
                 </button>
@@ -66,29 +79,30 @@ export function AppShell({
             })}
           </nav>
 
-          {/* Zone 3: Single primary action */}
+          {/* Single Primary Action */}
           <div className="flex items-center shrink-0">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={onQuickAddActivity}
-              className="min-h-[40px] md:min-h-[40px] px-3.5 md:px-4 rounded-xl bg-[#1A1A1A] hover:bg-[#30302E] text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[38px] md:min-h-[40px] px-3.5 md:px-4 rounded-xl bg-[#181715] hover:bg-[#2F2D29] text-[#FBF8F1] text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4" aria-hidden="true" />
+              <Plus className="w-4 h-4 text-[#FBE8DA]" aria-hidden="true" />
               <span>Add activity</span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </header>
 
-      {/* Main Content Area (bottom padding accounts for fixed mobile tab bar) */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:py-9">
+      {/* Main Content Area (extra bottom padding keeps space clear for floating companion & mobile bar) */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-36 md:pt-9 md:pb-24">
         {children}
       </main>
 
-      {/* Fixed Mobile Bottom Navigation Bar — Exactly 3 Tabs (64px height, <=15% combined sticky) */}
+      {/* Compact Fixed Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-white/95 backdrop-blur-md border-t border-[#E6E2D9]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-[#FBF8F1]/96 backdrop-blur-md border-t border-[#181715]/12"
       >
         <div className="h-full max-w-md mx-auto grid grid-cols-3 items-center px-2">
           {NAV_ITEMS.map((item) => {
@@ -100,17 +114,25 @@ export function AppShell({
                 type="button"
                 onClick={() => onSelectTab(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
-                  isActive ? 'text-[#4F4186]' : 'text-[#6E6D68] hover:text-[#1A1A1A]'
+                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
+                  isActive ? 'text-[#181715]' : 'text-[#6D6960] hover:text-[#181715]'
                 }`}
               >
+                {isActive && (
+                  <motion.span
+                    layoutId="mobile-nav-indicator"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    aria-hidden="true"
+                    className="absolute top-0 w-8 h-[2.5px] rounded-full bg-[#E8835A]"
+                  />
+                )}
                 <Icon
                   className="w-5 h-5"
-                  strokeWidth={isActive ? 2.4 : 1.8}
+                  strokeWidth={isActive ? 2.3 : 1.8}
                   aria-hidden="true"
                 />
                 <span className="text-[11px] font-medium tracking-tight leading-none">
-                  {item.label.toUpperCase()}
+                  {item.label}
                 </span>
               </button>
             );

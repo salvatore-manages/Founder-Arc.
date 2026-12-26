@@ -335,7 +335,8 @@ export function HeroProgressGraph({
                         className="transition-all duration-300 ease-out"
                       />
                     )}
-                    {(i % labelStep === 0 || i === buckets.length - 1) && (
+                    {(i === buckets.length - 1 ||
+                      (i % labelStep === 0 && buckets.length - 1 - i >= labelStep)) && (
                       <text
                         x={x}
                         y={chartH - 8}
