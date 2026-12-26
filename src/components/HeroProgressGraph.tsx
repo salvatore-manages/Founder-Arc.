@@ -18,6 +18,8 @@ interface HeroProgressGraphProps {
   activities: ActivityRecord[];
   range: GraphRange;
   layoutStyle: DashboardPreference;
+  chartStyle?: 'bars' | 'line' | 'area';
+  accentColor?: string;
   activeStreakDays: number;
   completionRateToday: number;
   onChangeRange: (range: GraphRange) => void;
@@ -41,6 +43,8 @@ export function HeroProgressGraph({
   activities,
   range,
   layoutStyle,
+  chartStyle = 'bars',
+  accentColor = '#4F4186',
   activeStreakDays,
   completionRateToday,
   onChangeRange,
@@ -58,11 +62,6 @@ export function HeroProgressGraph({
   const totalMinutesInRange = buckets.reduce((sum, b) => sum + b.totalMinutes, 0);
   const maxVal = Math.max(1, ...buckets.map((b) => Math.max(b.completedCount, b.plannedCount)));
   const hasRealActivity = totalCompletedInRange > 0 || totalPlannedInRange > 0;
-
-  const cardBg =
-    layoutStyle === 'Colorful and Organized'
-      ? 'bg-[#F3F0FA] border-[#DFD8F2]'
-      : 'bg-white border-[#E6E2D9]';
 
   const activeBucket = hoveredIndex !== null ? buckets[hoveredIndex] : null;
 
@@ -106,7 +105,7 @@ export function HeroProgressGraph({
   return (
     <section
       aria-label="Activity progress graph"
-      className={`rounded-3xl border shadow-[0_2px_10px_rgba(26,26,26,0.03)] p-5 sm:p-7 space-y-5 transition-colors duration-200 ${cardBg}`}
+      className="fa-surface border p-5 sm:p-7 space-y-5 transition-colors duration-200"
     >
       {/* Header Row */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -281,15 +280,17 @@ export function HeroProgressGraph({
                 );
               })}
 
-              {/* Soft lavender area fill */}
-              <path
-                d={areaPath}
-                fill="#ECE8F8"
-                opacity="0.72"
-                className="transition-all duration-300 ease-out"
-              />
+              {/* Soft area fill for area/bars mode */}
+              {(chartStyle === 'area' || chartStyle === 'bars') && (
+                <path
+                  d={areaPath}
+                  fill={accentColor}
+                  opacity={chartStyle === 'area' ? 0.2 : 0.1}
+                  className="transition-all duration-300 ease-out"
+                />
+              )}
 
-              {/* Vertical planned/completed bars */}
+              {/* Vertical planned/completed bars (bars mode) & hit targets */}
               {buckets.map((b, i) => {
                 const x = buckets.length > 1 ? padX + i * stepX : padX + plotW / 2;
                 const barW = Math.max(8, Math.min(28, plotW / Math.max(buckets.length, 4) - 8));
@@ -312,7 +313,7 @@ export function HeroProgressGraph({
                       height={plotH + padBottom}
                       fill="transparent"
                     />
-                    {b.plannedCount > 0 && (
+                    {chartStyle === 'bars' && b.plannedCount > 0 && (
                       <rect
                         x={x - barW / 2}
                         y={padTop + plotH - plannedH}
@@ -324,14 +325,15 @@ export function HeroProgressGraph({
                         className="transition-all duration-300 ease-out"
                       />
                     )}
-                    {b.completedCount > 0 && (
+                    {chartStyle === 'bars' && b.completedCount > 0 && (
                       <rect
                         x={x - barW / 2}
                         y={padTop + plotH - completedH}
                         width={barW}
                         height={completedH}
                         rx={4}
-                        fill={isHovered ? '#4F4186' : '#7C6FB5'}
+                        fill={accentColor}
+                        opacity={isHovered ? 1 : 0.85}
                         className="transition-all duration-300 ease-out"
                       />
                     )}
@@ -355,8 +357,8 @@ export function HeroProgressGraph({
               <polyline
                 points={polylinePoints}
                 fill="none"
-                stroke="#4F4186"
-                strokeWidth="2"
+                stroke={accentColor}
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 className="transition-all duration-300 ease-out"
@@ -374,7 +376,7 @@ export function HeroProgressGraph({
                     cy={y}
                     r={hoveredIndex === i ? 5 : 3.5}
                     fill="#FFFFFF"
-                    stroke="#4F4186"
+                    stroke={accentColor}
                     strokeWidth="2"
                     className="transition-all duration-200"
                   />

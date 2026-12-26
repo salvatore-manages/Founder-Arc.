@@ -1,4 +1,9 @@
 import {
+  DEFAULT_LAYOUT_PRESETS,
+  DEFAULT_TIMER_PRESETS,
+  VERIFIED_ECOSYSTEM_GUIDES,
+} from '../constants/ecosystem';
+import {
   CURATED_AUTOMATION_GUIDES,
   CURATED_FOUNDER_TOOLS,
   DEFAULT_ONBOARDING,
@@ -25,6 +30,7 @@ import {
   WorkspaceData,
 } from '../types/founder';
 import { extractFirstName, formatLocalDateKey, normalizeGraphRange } from '../utils/founderLogic';
+import { normalizeVisualMode } from '../utils/ecosystemLogic';
 import { createDefaultCompanion } from '../utils/petLogic';
 import {
   decodeRecurrence,
@@ -44,6 +50,26 @@ export function createEmptyWorkspace(profile: UserProfile): WorkspaceData {
     onboarding: { ...DEFAULT_ONBOARDING, biggestGoals: ['', '', ''] },
     preferences: {
       layoutStyle: 'Minimal',
+      visualMode: 'minimal',
+      founderProfile: 'Generalist Founder',
+      customProfileLabel: '',
+      activeLayoutId: DEFAULT_LAYOUT_PRESETS[0].id,
+      savedLayouts: DEFAULT_LAYOUT_PRESETS,
+      specializedSections: [],
+      timerPresets: DEFAULT_TIMER_PRESETS,
+      focusSessions: [],
+      notificationRules: [],
+      randomReminderSettings: {
+        enabled: false,
+        eligibleDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+        startTime: '09:30',
+        endTime: '18:30',
+        maxPerDay: 2,
+        style: 'friendly',
+      },
+      customToneMessage: '',
+      favoriteToolIds: [],
+      favoriteGuideIds: [],
       dailyReminderTime: '09:00',
       activeGraphRange: '14d',
       browserNotificationsEnabled: false,
@@ -74,6 +100,40 @@ export function loadLocalWorkspace(): WorkspaceData | null {
       onboarding: parsed.onboarding,
       preferences: {
         layoutStyle: parsed.preferences?.layoutStyle ?? 'Minimal',
+        visualMode: normalizeVisualMode(parsed.preferences?.visualMode, parsed.preferences?.layoutStyle),
+        founderProfile: parsed.preferences?.founderProfile ?? 'Generalist Founder',
+        customProfileLabel: parsed.preferences?.customProfileLabel ?? '',
+        activeLayoutId: parsed.preferences?.activeLayoutId ?? DEFAULT_LAYOUT_PRESETS[0].id,
+        savedLayouts: Array.isArray(parsed.preferences?.savedLayouts) && parsed.preferences.savedLayouts.length > 0
+          ? parsed.preferences.savedLayouts
+          : DEFAULT_LAYOUT_PRESETS,
+        specializedSections: Array.isArray(parsed.preferences?.specializedSections)
+          ? parsed.preferences.specializedSections
+          : [],
+        timerPresets: Array.isArray(parsed.preferences?.timerPresets) && parsed.preferences.timerPresets.length > 0
+          ? parsed.preferences.timerPresets
+          : DEFAULT_TIMER_PRESETS,
+        focusSessions: Array.isArray(parsed.preferences?.focusSessions)
+          ? parsed.preferences.focusSessions
+          : [],
+        notificationRules: Array.isArray(parsed.preferences?.notificationRules)
+          ? parsed.preferences.notificationRules
+          : [],
+        randomReminderSettings: parsed.preferences?.randomReminderSettings ?? {
+          enabled: false,
+          eligibleDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+          startTime: '09:30',
+          endTime: '18:30',
+          maxPerDay: 2,
+          style: 'friendly',
+        },
+        customToneMessage: parsed.preferences?.customToneMessage ?? '',
+        favoriteToolIds: Array.isArray(parsed.preferences?.favoriteToolIds)
+          ? parsed.preferences.favoriteToolIds
+          : [],
+        favoriteGuideIds: Array.isArray(parsed.preferences?.favoriteGuideIds)
+          ? parsed.preferences.favoriteGuideIds
+          : [],
         dailyReminderTime: parsed.preferences?.dailyReminderTime ?? '09:00',
         activeGraphRange: normalizeGraphRange(parsed.preferences?.activeGraphRange),
         browserNotificationsEnabled: Boolean(parsed.preferences?.browserNotificationsEnabled),
@@ -153,8 +213,12 @@ function normalizePriority(val: unknown): PriorityLevel {
   return 'medium';
 }
 
+const VALID_TONES = new Set<ReminderTone>([
+  'friendly', 'genz', 'playful', 'gentle', 'professional', 'direct', 'motivational', 'peaceful', 'funny', 'custom',
+]);
+
 function normalizeReminderTone(val: unknown): ReminderTone {
-  if (val === 'gentle' || val === 'direct' || val === 'playful') return val;
+  if (typeof val === 'string' && VALID_TONES.has(val as ReminderTone)) return val as ReminderTone;
   return 'playful';
 }
 
@@ -173,6 +237,16 @@ function normalizeCompanion(raw: Partial<CompanionProfile>, legacyName?: string)
       typeof raw.interactionBonusXp === 'number' && Number.isFinite(raw.interactionBonusXp)
         ? Math.min(100, Math.max(0, raw.interactionBonusXp))
         : 0,
+    foodInventory:
+      typeof raw.foodInventory === 'number' && Number.isFinite(raw.foodInventory)
+        ? Math.max(0, Math.floor(raw.foodInventory))
+        : base.foodInventory,
+    totalMealsFed:
+      typeof raw.totalMealsFed === 'number' && Number.isFinite(raw.totalMealsFed)
+        ? Math.max(0, Math.floor(raw.totalMealsFed))
+        : 0,
+    petRemindersEnabled: Boolean(raw.petRemindersEnabled),
+    unlockedAnimations: Array.isArray(raw.unlockedAnimations) ? raw.unlockedAnimations : base.unlockedAnimations,
     recentEvents: Array.isArray(raw.recentEvents) ? raw.recentEvents.slice(0, 12) : [],
   };
 }
@@ -241,13 +315,16 @@ export async function loadSupabaseWorkspace(authUser: {
     throw new Error('Unable to load your saved workspace right now. Please try again.');
   }
 
-  // Upsert initial profile if missing
+  // Safe non-duplicating profile initialization (never overwrites returning user records)
   if (!profileRes.data) {
-    const { error: profileUpsertError } = await supabase.from('profiles').upsert({
-      id: authUser.id,
-      display_name: fallbackProfile.fullName,
-      avatar_url: fallbackProfile.avatarUrl ?? null,
-    });
+    const { error: profileUpsertError } = await supabase.from('profiles').upsert(
+      {
+        id: authUser.id,
+        display_name: fallbackProfile.fullName,
+        avatar_url: fallbackProfile.avatarUrl ?? null,
+      },
+      { onConflict: 'id', ignoreDuplicates: true }
+    );
     if (profileUpsertError) {
       throw new Error('Unable to initialize your account profile right now. Please try again.');
     }
@@ -307,6 +384,34 @@ export async function loadSupabaseWorkspace(authUser: {
 
   const preferences: DashboardPreferences = {
     layoutStyle: rawPrefs.layoutStyle ?? onboarding.dashboardPreference ?? 'Minimal',
+    visualMode: normalizeVisualMode(rawPrefs.visualMode, rawPrefs.layoutStyle ?? onboarding.dashboardPreference),
+    founderProfile: rawPrefs.founderProfile ?? onboarding.founderProfile ?? 'Generalist Founder',
+    customProfileLabel: rawPrefs.customProfileLabel ?? onboarding.customProfileLabel ?? '',
+    activeLayoutId: rawPrefs.activeLayoutId ?? DEFAULT_LAYOUT_PRESETS[0].id,
+    savedLayouts:
+      Array.isArray(rawPrefs.savedLayouts) && rawPrefs.savedLayouts.length > 0
+        ? rawPrefs.savedLayouts
+        : DEFAULT_LAYOUT_PRESETS,
+    specializedSections: Array.isArray(rawPrefs.specializedSections)
+      ? rawPrefs.specializedSections
+      : [],
+    timerPresets:
+      Array.isArray(rawPrefs.timerPresets) && rawPrefs.timerPresets.length > 0
+        ? rawPrefs.timerPresets
+        : DEFAULT_TIMER_PRESETS,
+    focusSessions: Array.isArray(rawPrefs.focusSessions) ? rawPrefs.focusSessions : [],
+    notificationRules: Array.isArray(rawPrefs.notificationRules) ? rawPrefs.notificationRules : [],
+    randomReminderSettings: rawPrefs.randomReminderSettings ?? {
+      enabled: false,
+      eligibleDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+      startTime: '09:30',
+      endTime: '18:30',
+      maxPerDay: 2,
+      style: 'friendly',
+    },
+    customToneMessage: typeof rawPrefs.customToneMessage === 'string' ? rawPrefs.customToneMessage : '',
+    favoriteToolIds: Array.isArray(rawPrefs.favoriteToolIds) ? rawPrefs.favoriteToolIds : [],
+    favoriteGuideIds: Array.isArray(rawPrefs.favoriteGuideIds) ? rawPrefs.favoriteGuideIds : [],
     dailyReminderTime: rawPrefs.dailyReminderTime ?? onboarding.dailyReminderTime ?? '09:00',
     activeGraphRange: normalizeGraphRange(rawPrefs.activeGraphRange),
     browserNotificationsEnabled: Boolean(rawPrefs.browserNotificationsEnabled),
@@ -473,14 +578,15 @@ export async function loadDirectoryTools(): Promise<FounderToolItem[]> {
 }
 
 export async function loadAutomationGuides(): Promise<AutomationGuideItem[]> {
-  if (!supabase) return CURATED_AUTOMATION_GUIDES;
+  const fallbackCombined = [...VERIFIED_ECOSYSTEM_GUIDES, ...CURATED_AUTOMATION_GUIDES];
+  if (!supabase) return fallbackCombined;
   try {
     const { data, error } = await supabase
       .from('automation_guides')
       .select('id, title, summary, category, difficulty, tools_required, steps, external_links, pricing')
       .order('title', { ascending: true });
-    if (error || !data || data.length === 0) return CURATED_AUTOMATION_GUIDES;
-    return data.map((row) => ({
+    if (error || !data || data.length === 0) return fallbackCombined;
+    const remoteItems: AutomationGuideItem[] = data.map((row) => ({
       id: row.id,
       title: row.title,
       summary: row.summary ?? '',
@@ -494,8 +600,10 @@ export async function loadAutomationGuides(): Promise<AutomationGuideItem[]> {
       externalLinks: Array.isArray(row.external_links) ? row.external_links : [],
       pricing: row.pricing === 'Free' || row.pricing === 'Paid' ? row.pricing : 'Freemium',
     }));
+    const existingIds = new Set(remoteItems.map((g) => g.id));
+    return [...VERIFIED_ECOSYSTEM_GUIDES.filter((g) => !existingIds.has(g.id)), ...remoteItems];
   } catch {
-    return CURATED_AUTOMATION_GUIDES;
+    return fallbackCombined;
   }
 }
 

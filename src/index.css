@@ -80,6 +80,202 @@
   border-color: rgba(24, 23, 21, 0.12);
 }
 
+/* ================================================================
+   FOUR DISTINCT VISUAL EXPERIENCE MODES (data-visual-mode)
+   ================================================================ */
+:root,
+[data-visual-mode="minimal"] {
+  --fa-canvas-bg: #f6f2ea;
+  --fa-canvas-image: radial-gradient(rgba(24, 23, 21, 0.045) 1px, transparent 1px);
+  --fa-canvas-size: 20px 20px;
+  --fa-header-bg: rgba(246, 242, 234, 0.94);
+  --fa-header-border: #ddd5c8;
+  --fa-header-blur: blur(8px);
+  --fa-surface-bg: #ffffff;
+  --fa-surface-soft-bg: #fbf8f1;
+  --fa-surface-border: #ddd5c8;
+  --fa-surface-shadow: 0 1px 0 rgba(24, 23, 21, 0.04);
+  --fa-surface-radius: 1rem;
+  --fa-card-blur: none;
+  --fa-nav-bg: rgba(251, 248, 241, 0.95);
+  --fa-nav-active-bg: #181715;
+  --fa-nav-active-fg: #ffffff;
+  --fa-accent: #e8835a;
+  --fa-accent-soft: #fbe8da;
+  --fa-accent-ink: #96411c;
+  --fa-ink: #181715;
+  --fa-ink-muted: #524f49;
+  --fa-display-tracking: -0.025em;
+  --fa-metric-font: var(--font-display);
+}
+
+[data-visual-mode="glass"] {
+  --fa-canvas-bg: #eef0fb;
+  --fa-canvas-image:
+    radial-gradient(circle at 12% 10%, rgba(167, 139, 250, 0.34), transparent 44%),
+    radial-gradient(circle at 88% 14%, rgba(251, 146, 60, 0.28), transparent 42%),
+    radial-gradient(circle at 52% 88%, rgba(56, 189, 248, 0.26), transparent 48%),
+    linear-gradient(155deg, #f3efff 0%, #fff6ef 52%, #e8f5ff 100%);
+  --fa-canvas-size: 100% 100%;
+  --fa-header-bg: rgba(255, 255, 255, 0.56);
+  --fa-header-border: rgba(255, 255, 255, 0.72);
+  --fa-header-blur: blur(22px) saturate(160%);
+  --fa-surface-bg: rgba(255, 255, 255, 0.66);
+  --fa-surface-soft-bg: rgba(255, 255, 255, 0.44);
+  --fa-surface-border: rgba(255, 255, 255, 0.85);
+  --fa-surface-shadow:
+    0 18px 40px -22px rgba(76, 29, 149, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --fa-surface-radius: 1.5rem;
+  --fa-card-blur: blur(20px) saturate(145%);
+  --fa-nav-bg: rgba(255, 255, 255, 0.62);
+  --fa-nav-active-bg: linear-gradient(135deg, #5b21b6 0%, #7c3aed 55%, #ea580c 100%);
+  --fa-nav-active-fg: #ffffff;
+  --fa-accent: #7c3aed;
+  --fa-accent-soft: rgba(167, 139, 250, 0.22);
+  --fa-accent-ink: #4c1d95;
+  --fa-ink: #1e1831;
+  --fa-ink-muted: #52476b;
+  --fa-display-tracking: -0.03em;
+  --fa-metric-font: var(--font-display);
+}
+
+[data-visual-mode="analytical"] {
+  --fa-canvas-bg: #f1f5f9;
+  --fa-canvas-image:
+    linear-gradient(to right, rgba(30, 58, 95, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 58, 95, 0.055) 1px, transparent 1px);
+  --fa-canvas-size: 28px 28px;
+  --fa-header-bg: rgba(248, 250, 252, 0.96);
+  --fa-header-border: #cbd5e1;
+  --fa-header-blur: blur(6px);
+  --fa-surface-bg: #ffffff;
+  --fa-surface-soft-bg: #f8fafc;
+  --fa-surface-border: #cbd5e1;
+  --fa-surface-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --fa-surface-radius: 0.5rem;
+  --fa-card-blur: none;
+  --fa-nav-bg: rgba(255, 255, 255, 0.97);
+  --fa-nav-active-bg: #1e3a5f;
+  --fa-nav-active-fg: #ffffff;
+  --fa-accent: #1e3a5f;
+  --fa-accent-soft: #e2ecf8;
+  --fa-accent-ink: #1e3a5f;
+  --fa-ink: #0f172a;
+  --fa-ink-muted: #475569;
+  --fa-display-tracking: -0.02em;
+  --fa-metric-font: var(--font-mono);
+}
+
+[data-visual-mode="garden"] {
+  --fa-canvas-bg: #f5f6eb;
+  --fa-canvas-image:
+    radial-gradient(circle at 8% 18%, rgba(146, 189, 155, 0.25), transparent 46%),
+    radial-gradient(circle at 92% 8%, rgba(251, 241, 207, 0.85), transparent 42%),
+    radial-gradient(circle at 70% 90%, rgba(228, 240, 230, 0.72), transparent 50%);
+  --fa-canvas-size: 100% 100%;
+  --fa-header-bg: rgba(248, 250, 240, 0.88);
+  --fa-header-border: #d7e2d0;
+  --fa-header-blur: blur(12px);
+  --fa-surface-bg: #fdfdf8;
+  --fa-surface-soft-bg: #f0f5ea;
+  --fa-surface-border: #d3dfd0;
+  --fa-surface-shadow: 0 12px 28px -22px rgba(39, 84, 53, 0.22);
+  --fa-surface-radius: 1.75rem;
+  --fa-card-blur: none;
+  --fa-nav-bg: rgba(250, 252, 244, 0.94);
+  --fa-nav-active-bg: #2e5d3d;
+  --fa-nav-active-fg: #fbfdf8;
+  --fa-accent: #3d7550;
+  --fa-accent-soft: #e3f0e4;
+  --fa-accent-ink: #275435;
+  --fa-ink: #1e2d22;
+  --fa-ink-muted: #4b5d50;
+  --fa-display-tracking: -0.02em;
+  --fa-metric-font: var(--font-display);
+}
+
+.fa-canvas {
+  background-color: var(--fa-canvas-bg);
+  background-image: var(--fa-canvas-image);
+  background-size: var(--fa-canvas-size);
+  background-attachment: fixed;
+  color: var(--fa-ink);
+  transition: background-color 280ms ease, color 220ms ease;
+}
+
+.fa-header {
+  background: var(--fa-header-bg);
+  border-color: var(--fa-header-border);
+  backdrop-filter: var(--fa-header-blur);
+  -webkit-backdrop-filter: var(--fa-header-blur);
+}
+
+.fa-surface {
+  background: var(--fa-surface-bg);
+  border-color: var(--fa-surface-border);
+  border-radius: var(--fa-surface-radius);
+  box-shadow: var(--fa-surface-shadow);
+  backdrop-filter: var(--fa-card-blur);
+  -webkit-backdrop-filter: var(--fa-card-blur);
+  transition: border-radius 260ms ease, box-shadow 260ms ease, background 260ms ease;
+}
+
+.fa-surface-soft {
+  background: var(--fa-surface-soft-bg);
+  border-color: var(--fa-surface-border);
+  border-radius: calc(var(--fa-surface-radius) * 0.85);
+}
+
+.fa-nav-bar {
+  background: var(--fa-nav-bg);
+  border-color: var(--fa-surface-border);
+  backdrop-filter: var(--fa-header-blur);
+  -webkit-backdrop-filter: var(--fa-header-blur);
+}
+
+.fa-nav-pill {
+  background: var(--fa-nav-active-bg);
+  color: var(--fa-nav-active-fg);
+}
+
+.fa-metric-num {
+  font-family: var(--fa-metric-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.fa-accent-soft {
+  background: var(--fa-accent-soft);
+  color: var(--fa-accent-ink);
+}
+
+.fa-accent-border {
+  border-color: var(--fa-accent);
+}
+
+/* Mode-specific overrides to ensure each design system feels genuinely different */
+[data-visual-mode="minimal"] .fa-surface {
+  border-width: 1px;
+}
+
+[data-visual-mode="glass"] .fa-surface {
+  border-width: 1px;
+}
+
+[data-visual-mode="analytical"] .fa-surface {
+  border-width: 1px;
+}
+
+[data-visual-mode="analytical"] h1,
+[data-visual-mode="analytical"] h2,
+[data-visual-mode="analytical"] h3 {
+  letter-spacing: -0.02em;
+}
+
+[data-visual-mode="garden"] .fa-surface {
+  border-width: 1px;
+}
+
 /* Restrained motion utilities */
 @keyframes fadeSlideUp {
   from {

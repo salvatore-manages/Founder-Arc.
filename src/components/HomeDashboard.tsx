@@ -19,9 +19,11 @@ import {
   GraphRange,
   MoreSectionId,
   ReminderRecord,
+  SpecializedSection,
   UserGoal,
   WorkspaceData,
 } from '../types/founder';
+import { getActiveLayoutPreset } from '../utils/ecosystemLogic';
 import {
   buildWeekStrip,
   computeDailySummary,
@@ -56,6 +58,7 @@ interface HomeDashboardProps {
   onDeleteGoal: (id: string) => void;
   onToggleReminder: (id: string) => void;
   onRenamePet: (name: string) => void;
+  onUpdateSpecializedSections?: (sections: SpecializedSection[]) => void;
 }
 
 export function HomeDashboard({
@@ -78,10 +81,20 @@ export function HomeDashboard({
   onDeleteGoal,
   onToggleReminder,
   onRenamePet,
+  onUpdateSpecializedSections,
 }: HomeDashboardProps) {
   const { profile, onboarding, preferences, goals, activities, memos, reminders, achievements } =
     workspace;
   const layoutStyle = preferences.layoutStyle;
+  const activeLayout = useMemo(
+    () => getActiveLayoutPreset(preferences.savedLayouts, preferences.activeLayoutId),
+    [preferences.savedLayouts, preferences.activeLayoutId]
+  );
+  const isWidgetVisible = (id: string) => {
+    const found = activeLayout.widgets.find((w) => w.id === id);
+    return found ? found.visible : true;
+  };
+  const specializedSections = preferences.specializedSections ?? [];
 
   const today = useMemo(() => new Date(), []);
   const todayKey = formatLocalDateKey(today);
@@ -154,13 +167,13 @@ export function HomeDashboard({
 
           <div
             aria-label="Quick actions"
-            className="flex flex-wrap items-center gap-2.5 pt-1"
+            className="flex flex-wrap items-center gap-2 pt-1"
           >
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={onOpenAddActivity}
-              className="min-h-[42px] px-4 rounded-xl bg-[#181715] hover:bg-[#2F2D29] text-[#FBF8F1] text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="min-h-[40px] px-3.5 rounded-xl bg-[#181715] hover:bg-[#2F2D29] text-[#FBF8F1] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Plus className="w-4 h-4 text-[#FBE8DA]" aria-hidden="true" />
               <span>Add activity</span>
@@ -169,7 +182,7 @@ export function HomeDashboard({
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={onOpenAddGoal}
-              className="min-h-[42px] px-4 rounded-xl bg-[#E4F0E6] hover:bg-[#D5E8D8] border border-[#181715]/10 text-sm font-medium text-[#1F4229] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="min-h-[40px] px-3.5 rounded-xl bg-[#E4F0E6] hover:bg-[#D5E8D8] border border-[#181715]/10 text-xs sm:text-sm font-medium text-[#1F4229] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Target className="w-4 h-4" aria-hidden="true" />
               <span>Add goal</span>
@@ -178,10 +191,27 @@ export function HomeDashboard({
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={onOpenWriteMemo}
-              className="min-h-[42px] px-4 rounded-xl bg-[#FBF8F1] hover:bg-white border border-[#181715]/14 text-sm font-medium text-[#181715] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="min-h-[40px] px-3.5 rounded-xl bg-[#FBF8F1] hover:bg-white border border-[#181715]/14 text-xs sm:text-sm font-medium text-[#181715] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <PenLine className="w-4 h-4 text-[#4B3E7F]" aria-hidden="true" />
               <span>Write memo</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => onNavigateMoreSection('studio')}
+              className="min-h-[40px] px-3.5 rounded-xl fa-accent-soft text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <span>Customize</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => onNavigateMoreSection('timers')}
+              className="min-h-[40px] px-3.5 rounded-xl border border-[#181715]/14 bg-white/80 hover:bg-white text-xs sm:text-sm font-medium text-[#181715] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Focus timer</span>
             </motion.button>
           </div>
         </div>
@@ -270,15 +300,113 @@ export function HomeDashboard({
       </section>
 
       {/* Hero Progress Graph */}
-      <HeroProgressGraph
-        activities={activities}
-        range={preferences.activeGraphRange}
-        layoutStyle={layoutStyle}
-        activeStreakDays={summary.activeStreakDays}
-        completionRateToday={summary.completionRateToday}
-        onChangeRange={onChangeRange}
-        onLogFirstActivity={onOpenAddActivity}
-      />
+      {isWidgetVisible('progress_graph') && (
+        <HeroProgressGraph
+          activities={activities}
+          range={preferences.activeGraphRange}
+          layoutStyle={layoutStyle}
+          chartStyle={activeLayout.chartStyle}
+          accentColor={activeLayout.accentColor}
+          activeStreakDays={summary.activeStreakDays}
+          completionRateToday={summary.completionRateToday}
+          onChangeRange={onChangeRange}
+          onLogFirstActivity={onOpenAddActivity}
+        />
+      )}
+
+      {/* Specialized Personal Sections (when added in Dashboard Studio) */}
+      {isWidgetVisible('specialized_sections') && specializedSections.length > 0 && (
+        <section aria-label="Specialized founder sections" className="grid sm:grid-cols-2 gap-4">
+          {specializedSections.map((sec) => (
+            <div key={sec.id} className="fa-surface border p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6D6961]">
+                    {sec.category}
+                  </span>
+                  <h3 className="font-display text-base font-bold">{sec.title}</h3>
+                  <p className="text-xs text-[#524F49]">{sec.description}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateMoreSection('studio')}
+                  className="text-[11px] font-semibold text-[#4B3E7F] hover:underline shrink-0"
+                >
+                  Edit
+                </button>
+              </div>
+              {onUpdateSpecializedSections && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.currentTarget);
+                    const text = String(fd.get('entry') ?? '').trim();
+                    if (!text) return;
+                    const updated = specializedSections.map((s) =>
+                      s.id === sec.id
+                        ? {
+                            ...s,
+                            entries: [
+                              { id: `e-${Date.now()}`, text, done: false, createdAt: new Date().toISOString() },
+                              ...s.entries,
+                            ],
+                          }
+                        : s
+                    );
+                    onUpdateSpecializedSections(updated);
+                    e.currentTarget.reset();
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    name="entry"
+                    type="text"
+                    placeholder={`Add item to ${sec.title}...`}
+                    className="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-lg border border-[#CFC6B6] bg-white"
+                  />
+                  <button type="submit" className="px-3 py-1.5 rounded-lg bg-[#181715] text-white text-xs font-semibold cursor-pointer">
+                    Add
+                  </button>
+                </form>
+              )}
+              {sec.entries.length > 0 && (
+                <ul className="space-y-1.5">
+                  {sec.entries.slice(0, 5).map((entry) => (
+                    <li key={entry.id} className="flex items-center gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!onUpdateSpecializedSections) return;
+                          onUpdateSpecializedSections(
+                            specializedSections.map((s) =>
+                              s.id === sec.id
+                                ? {
+                                    ...s,
+                                    entries: s.entries.map((en) =>
+                                      en.id === entry.id ? { ...en, done: !en.done } : en
+                                    ),
+                                  }
+                                : s
+                            )
+                          );
+                        }}
+                        className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${
+                          entry.done ? 'bg-[#2B5939] border-[#2B5939] text-white' : 'border-[#CFC6B6] bg-white'
+                        }`}
+                      >
+                        {entry.done && <Check className="w-2.5 h-2.5" />}
+                      </button>
+                      <span className={entry.done ? 'line-through text-[#858077]' : 'text-[#181715]'}>
+                        {entry.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* Asymmetric Editorial Command Center */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
@@ -689,14 +817,14 @@ export function HomeDashboard({
                 <h2 className="font-display text-base font-bold text-[#181715]">
                   Focus break arcade
                 </h2>
-                <p className="text-xs text-[#66625A]">Two calm reset games</p>
+                <p className="text-xs text-[#66625A]">10 calm thinking &amp; strategy games</p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateMoreSection('games')}
                 className="text-xs font-semibold text-[#181715] underline decoration-[#E8835A] underline-offset-4 hover:text-[#4B3E7F] whitespace-nowrap"
               >
-                Open arcade
+                All 10 games
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2.5 pt-1">
@@ -705,7 +833,7 @@ export function HomeDashboard({
                 onClick={() => onNavigateMoreSection('games')}
                 className="p-3.5 rounded-2xl bg-[#ECE7F8] hover:bg-[#E1DAF4] text-left transition-colors space-y-0.5"
               >
-                <p className="text-sm font-semibold text-[#181715]">Memory Match</p>
+                <p className="text-sm font-semibold text-[#181715]">Memory Matrix</p>
                 <p className="text-xs text-[#4B3E7F]">Visual recall</p>
               </button>
               <button
@@ -713,8 +841,8 @@ export function HomeDashboard({
                 onClick={() => onNavigateMoreSection('games')}
                 className="p-3.5 rounded-2xl bg-[#FBE8DA] hover:bg-[#F7DCC8] text-left transition-colors space-y-0.5"
               >
-                <p className="text-sm font-semibold text-[#181715]">Pattern Recall</p>
-                <p className="text-xs text-[#8D4927]">Sequence focus</p>
+                <p className="text-sm font-semibold text-[#181715]">Code Breaker</p>
+                <p className="text-xs text-[#8D4927]">Logic signals</p>
               </button>
             </div>
           </section>

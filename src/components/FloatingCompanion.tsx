@@ -21,6 +21,7 @@ interface FloatingCompanionProps {
   celebrateTrigger: number;
   celebrationMessage?: string | null;
   onInteract: () => void;
+  onFeed?: () => void;
   onTogglePause: () => void;
   onOpenCollection: () => void;
   onHideFloating: () => void;
@@ -35,6 +36,7 @@ export function FloatingCompanion({
   celebrateTrigger,
   celebrationMessage,
   onInteract,
+  onFeed,
   onTogglePause,
   onOpenCollection,
   onHideFloating,
@@ -131,8 +133,8 @@ export function FloatingCompanion({
   function handleTap() {
     onInteract();
     if (!panelOpen) {
-      const line =
-        speciesMeta.greetings[Math.floor(Math.random() * speciesMeta.greetings.length)];
+      const pool = status.speechBubbles.length > 0 ? status.speechBubbles : speciesMeta.greetings;
+      const line = pool[Math.floor(Math.random() * pool.length)];
       showBubble(line, 2800);
       if (!status.isPaused) {
         setLiveState('HAPPY');
@@ -202,19 +204,42 @@ export function FloatingCompanion({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[11px] text-[#524F49] tabular-nums">
-                  <div className="rounded-xl bg-white px-2.5 py-1.5 border border-[#E2DBCF]">
-                    <span className="block text-[#6D6961]">Happiness</span>
+                <div className="grid grid-cols-3 gap-1.5 text-[11px] text-[#524F49] tabular-nums">
+                  <div className="rounded-xl bg-white px-2 py-1.5 border border-[#E2DBCF]">
+                    <span className="block text-[#6D6961]">Happy</span>
                     <span className="font-semibold text-[#181715]">{status.happiness}%</span>
                   </div>
-                  <div className="rounded-xl bg-white px-2.5 py-1.5 border border-[#E2DBCF]">
+                  <div className="rounded-xl bg-white px-2 py-1.5 border border-[#E2DBCF]">
                     <span className="block text-[#6D6961]">Energy</span>
                     <span className="font-semibold text-[#181715]">{status.energy}%</span>
+                  </div>
+                  <div className="rounded-xl bg-white px-2 py-1.5 border border-[#E2DBCF]">
+                    <span className="block text-[#6D6961]">Snacks</span>
+                    <span className="font-semibold text-[#96411C]">{status.foodInventory}</span>
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
+                {onFeed && (
+                  <button
+                    type="button"
+                    disabled={status.foodInventory <= 0}
+                    onClick={() => {
+                      onFeed();
+                      setLiveState('CELEBRATING');
+                      showBubble('yum! happy crunch +XP!', 2600);
+                      window.setTimeout(() => setLiveState(status.state), 2200);
+                    }}
+                    className="w-full min-h-[34px] rounded-xl bg-[#E8835A] hover:bg-[#D57249] disabled:opacity-45 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <span>
+                      {status.foodInventory > 0
+                        ? `Feed snack (${status.foodInventory} left)`
+                        : 'Earn snacks by shipping'}
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

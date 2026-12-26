@@ -13,6 +13,7 @@ import {
 } from '../types/founder';
 import {
   COMPANION_ACCESSORIES,
+  COMPANION_ANIMATIONS,
   COMPANION_ENVIRONMENTS,
   COMPANION_SPECIES,
   computeCompanionStatus,
@@ -28,6 +29,7 @@ interface CompanionCollectionViewProps {
   memos: MemoRecord[];
   achievements: AchievementRecord[];
   onUpdateProfile: (next: CompanionProfile) => void;
+  onFeed?: () => void;
 }
 
 export function CompanionCollectionView({
@@ -37,6 +39,7 @@ export function CompanionCollectionView({
   memos,
   achievements,
   onUpdateProfile,
+  onFeed,
 }: CompanionCollectionViewProps) {
   const status = useMemo(
     () => computeCompanionStatus({ activities, goals, memos, achievements, profile }),
@@ -189,7 +192,7 @@ export function CompanionCollectionView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 text-xs tabular-nums">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
                 <div className="rounded-2xl bg-white/85 px-3.5 py-2.5">
                   <span className="text-[#6D6961] block">Happiness</span>
                   <span className="font-mono text-base font-semibold text-[#181715]">
@@ -203,12 +206,36 @@ export function CompanionCollectionView({
                   </span>
                 </div>
                 <div className="rounded-2xl bg-white/85 px-3.5 py-2.5">
-                  <span className="text-[#6D6961] block">Current state</span>
-                  <span className="font-medium text-[#181715] capitalize">
-                    {status.state.toLowerCase()}
+                  <span className="text-[#6D6961] block">Food pantry</span>
+                  <span className="font-mono text-base font-semibold text-[#96411C]">
+                    {status.foodInventory} snacks
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-white/85 px-3.5 py-2.5">
+                  <span className="text-[#6D6961] block">Meals fed</span>
+                  <span className="font-mono text-base font-semibold text-[#275435]">
+                    {status.totalMealsFed}
                   </span>
                 </div>
               </div>
+
+              {onFeed && (
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    disabled={status.foodInventory <= 0}
+                    onClick={onFeed}
+                    className="min-h-[42px] px-5 rounded-xl bg-[#E8835A] hover:bg-[#D47047] disabled:opacity-45 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    {status.foodInventory > 0
+                      ? `Feed ${status.name} a snack (+XP)`
+                      : 'Complete tasks to earn snacks'}
+                  </button>
+                  <p className="text-xs text-[#524F49]">
+                    Earned free from real activities, goals, focus blocks, and memos.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -392,6 +419,33 @@ export function CompanionCollectionView({
               </button>
             </div>
 
+            <div className="py-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-[#181715]">Playful reminder nudges</p>
+                <p className="text-xs text-[#6D6961]">
+                  Let {status.name} share occasional gentle check-in bubbles (opt-in).
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(profile.petRemindersEnabled)}
+                aria-label="Toggle companion reminder nudges"
+                onClick={() =>
+                  onUpdateProfile({ ...profile, petRemindersEnabled: !profile.petRemindersEnabled })
+                }
+                className={`w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 ${
+                  profile.petRemindersEnabled ? 'bg-[#181715]' : 'bg-[#D6CFC2]'
+                }`}
+              >
+                <span
+                  className={`block w-6 h-6 rounded-full bg-white transition-transform ${
+                    profile.petRemindersEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
             <div className="py-4 space-y-3">
               <div className="flex items-center justify-between gap-4">
                 <div>
@@ -463,6 +517,39 @@ export function CompanionCollectionView({
           )}
         </section>
       </div>
+
+      {/* Unlocked Companion Animations */}
+      <section className="space-y-4 pt-2 border-t border-[#E2DBCF]">
+        <div className="space-y-1">
+          <h3 className="font-display text-xl font-semibold text-[#181715]">Unlocked animations</h3>
+          <p className="text-sm text-[#524F49]">
+            Expressive reactions earned as you build consistently and feed {status.name}.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {COMPANION_ANIMATIONS.map((anim) => {
+            const unlocked = status.unlockedAnimations.includes(anim.id);
+            return (
+              <div
+                key={anim.id}
+                className={`p-4 rounded-2xl border ${
+                  unlocked ? 'bg-white border-[#E2DBCF]' : 'bg-[#EFEAE0]/60 border-dashed border-[#CFC6B6] opacity-75'
+                }`}
+              >
+                <p className="text-sm font-semibold text-[#181715] flex items-center justify-between gap-2">
+                  <span>{anim.label}</span>
+                  {unlocked ? (
+                    <Check className="w-4 h-4 text-[#275435]" aria-hidden="true" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 text-[#6D6961]" aria-hidden="true" />
+                  )}
+                </p>
+                <p className="text-xs text-[#6D6961] mt-1">{anim.unlockRequirement}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Species switch confirmation modal */}
       {pendingSpecies && (

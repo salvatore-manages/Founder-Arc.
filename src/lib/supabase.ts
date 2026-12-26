@@ -35,9 +35,12 @@ let clientInstance: SupabaseClient | null = null;
 if (isSupabaseConfigured) {
   clientInstance = createClient(supabaseUrl, supabasePublishableKey, {
     auth: {
+      // Explicit PKCE flow paired with our dedicated /auth/callback exchangeCodeForSession handler.
+      // detectSessionInUrl is disabled so the callback route exchanges the single-use code exactly once.
+      flowType: 'pkce',
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true,
+      detectSessionInUrl: false,
     },
   });
 }

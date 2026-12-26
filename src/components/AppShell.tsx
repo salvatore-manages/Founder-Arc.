@@ -1,11 +1,12 @@
 import { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { BookText, Home, MoreHorizontal, Plus } from 'lucide-react';
-import { PrimaryTab } from '../types/founder';
+import { PrimaryTab, VisualExperienceMode } from '../types/founder';
 import { OfflineBanner } from './PWAInstallBanner';
 
 interface AppShellProps {
   activeTab: PrimaryTab;
+  visualMode?: VisualExperienceMode;
   onSelectTab: (tab: PrimaryTab) => void;
   onQuickAddActivity: () => void;
   children: ReactNode;
@@ -19,22 +20,20 @@ const NAV_ITEMS: { id: PrimaryTab; label: string; icon: typeof Home }[] = [
 
 export function AppShell({
   activeTab,
+  visualMode = 'minimal',
   onSelectTab,
   onQuickAddActivity,
   children,
 }: AppShellProps) {
   return (
-    <div className="min-h-screen bg-[#F6F2EA] text-[#181715] flex flex-col relative">
-      {/* Subtle paper-dot canvas texture in background */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 paper-dots opacity-[0.42] -z-10"
-      />
-
+    <div
+      data-visual-mode={visualMode}
+      className="min-h-screen fa-canvas flex flex-col relative"
+    >
       <OfflineBanner />
 
-      {/* Top Navigation Bar — clean editorial 3-zone header */}
-      <header className="sticky top-0 z-30 h-14 md:h-16 bg-[#F6F2EA]/90 backdrop-blur-md border-b border-[#181715]/10">
+      {/* Top Navigation Bar — adapts across all 4 visual systems */}
+      <header className="sticky top-0 z-30 h-14 md:h-16 fa-header border-b">
         <div className="h-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
           {/* Brand wordmark with warm maker dot */}
           <button
@@ -102,7 +101,7 @@ export function AppShell({
       {/* Compact Fixed Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-[#FBF8F1]/96 backdrop-blur-md border-t border-[#181715]/12"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe fa-nav-bar border-t"
       >
         <div className="h-full max-w-md mx-auto grid grid-cols-3 items-center px-2">
           {NAV_ITEMS.map((item) => {

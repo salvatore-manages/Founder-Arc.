@@ -57,7 +57,10 @@ import {
   AutomationGuideItem,
   CompanionEventRecord,
   CompanionProfile,
+  DashboardLayoutPreset,
   DashboardPreference,
+  FocusSessionRecord,
+  FounderProfileType,
   FounderToolItem,
   GameKey,
   GameScoreRecord,
@@ -65,18 +68,25 @@ import {
   MemoImageRecord,
   MemoRecord,
   MoreSectionId,
+  NotificationRule,
   OnboardingAnswers,
   PrimaryTab,
   PriorityLevel,
+  RandomReminderSettings,
   ReminderRecord,
   ReminderTone,
+  SpecializedSection,
   StorageMode,
+  TimerPreset,
   UserGoal,
+  VisualExperienceMode,
   WorkspaceData,
 } from './types/founder';
 import { extractFirstName, formatLocalDateKey } from './utils/founderLogic';
+import { isRandomReminderWindowOpen, normalizeVisualMode } from './utils/ecosystemLogic';
 import { buildPersonalizedReminderMessage } from './utils/insightsLogic';
 import { createDefaultCompanion } from './utils/petLogic';
+import { VERIFIED_ECOSYSTEM_GUIDES } from './constants/ecosystem';
 
 function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -103,9 +113,14 @@ export default function App() {
   const [activeModal, setActiveModal] = useState<ActiveModalType>(null);
 
   const [toolsCatalog, setToolsCatalog] = useState<FounderToolItem[]>(CURATED_FOUNDER_TOOLS);
-  const [guidesCatalog, setGuidesCatalog] = useState<AutomationGuideItem[]>(CURATED_AUTOMATION_GUIDES);
+  const [guidesCatalog, setGuidesCatalog] = useState<AutomationGuideItem[]>([
+    ...VERIFIED_ECOSYSTEM_GUIDES,
+    ...CURATED_AUTOMATION_GUIDES,
+  ]);
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [celebrationMessage, setCelebrationMessage] = useState<string | null>(null);
+  const oauthCallbackHandledRef = useRef(false);
+  const randomReminderCountRef = useRef<{ date: string; count: number }>({ date: '', count: 0 });
 
   function notifySuccess(msg: string) {
     setFeedbackError(null);
@@ -130,6 +145,7 @@ export default function App() {
       };
       const nextCompanion: CompanionProfile = {
         ...currentCompanion,
+        foodInventory: Math.max(0, (currentCompanion.foodInventory ?? 2) + 1),
         recentEvents: [evt, ...currentCompanion.recentEvents].slice(0, 12),
       };
       const nextPrefs = { ...prev.preferences, companion: nextCompanion };
@@ -139,6 +155,15 @@ export default function App() {
       return { ...prev, preferences: nextPrefs };
     });
   }
+
+  // Sync visual experience mode to document root so all surfaces & modals cascade cleanly
+  const activeVisualMode: VisualExperienceMode = normalizeVisualMode(
+    workspace?.preferences.visualMode,
+    workspace?.preferences.layoutStyle
+  );
+  useEffect(() => {
+    document.documentElement.setAttribute('data-visual-mode', activeVisualMode);
+  }, [activeVisualMode]);
 
   // Sync privacy analytics consent flag (off by default)
   useEffect(() => {
@@ -213,6 +238,40 @@ export default function App() {
           });
         }
       }
+
+      // Optional Randomized Reminders strictly within user's window, days, maxPerDay, and quiet hours
+      const randCfg = workspace.preferences.randomReminderSettings;
+      if (randCfg?.enabled) {
+        if (randomReminderCountRef.current.date !== todayKey) {
+          randomReminderCountRef.current = { date: todayKey, count: 0 };
+        }
+        const canSend = isRandomReminderWindowOpen({
+          settings: randCfg,
+          now,
+          sentTodayCount: randomReminderCountRef.current.count,
+          quietHoursStart: workspace.preferences.quietHoursStart,
+          quietHoursEnd: workspace.preferences.quietHoursEnd,
+        });
+        if (canSend && Math.random() < 0.04) {
+          randomReminderCountRef.current.count += 1;
+          const stylePool = REMINDER_TONE_MESSAGES[randCfg.style] ?? REMINDER_TONE_MESSAGES.friendly;
+          const text =
+            randCfg.style === 'custom' && (randCfg.customMessage || workspace.preferences.customToneMessage)
+              ? randCfg.customMessage || workspace.preferences.customToneMessage || stylePool[0]
+              : stylePool[Math.floor(Math.random() * stylePool.length)];
+          setInAppReminderToast({
+            id: `rand-${Date.now()}`,
+            title: 'Gentle Founder Check-in',
+            message: text,
+            timeOfDay: currentHHMM,
+            cadence: 'once',
+            recurringDays: [],
+            enabled: true,
+            source: 'manual',
+            createdAt: now.toISOString(),
+          });
+        }
+      }
     }, 30000);
 
     return () => window.clearInterval(interval);
@@ -245,6 +304,63 @@ export default function App() {
     const autostart = params.get('autostart') === '1';
 
     async function hydrate() {
+      // Explicit PKCE Google OAuth callback handling at /auth/callback
+      const isCallbackPath = window.location.pathname === '/auth/callback';
+      const searchParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const callbackError =
+        searchParams.get('error_description') ||
+        searchParams.get('error') ||
+        hashParams.get('error_description') ||
+        hashParams.get('error');
+      const authCode = searchParams.get('code');
+
+      if ((isCallbackPath || authCode || callbackError) && !oauthCallbackHandledRef.current) {
+        oauthCallbackHandledRef.current = true;
+        if (callbackError) {
+          window.history.replaceState({}, '', '/');
+          if (mounted) {
+            setAuthError(toFriendlyAuthError(new Error(callbackError), 'Google sign-in was cancelled or could not be completed.'));
+            setBooting(false);
+          }
+          return;
+        }
+        if (authCode && isSupabaseConfigured && supabase) {
+          try {
+            const { data, error } = await supabase.auth.exchangeCodeForSession(authCode);
+            window.history.replaceState({}, '', '/');
+            if (error) {
+              if (mounted) {
+                setAuthError(toFriendlyAuthError(error, 'Unable to finish Google sign-in. Please try again.'));
+                setBooting(false);
+              }
+              return;
+            }
+            if (data.session?.user) {
+              const loaded = await loadSupabaseWorkspace(data.session.user);
+              if (mounted) {
+                clearLocalWorkspace();
+                setAuthError(null);
+                setStorageMode('supabase');
+                setWorkspace(loaded);
+                setBooting(false);
+              }
+              return;
+            }
+          } catch (err) {
+            window.history.replaceState({}, '', '/');
+            if (mounted) {
+              setAuthError(toFriendlySaveError(err, 'Unable to finish Google sign-in. Please try again.'));
+              setBooting(false);
+            }
+            return;
+          }
+        }
+        if (isCallbackPath) {
+          window.history.replaceState({}, '', '/');
+        }
+      }
+
       if (isSupabaseConfigured && supabase) {
         try {
           const {
@@ -992,6 +1108,102 @@ export default function App() {
     }
   }
 
+  function handleFeedCompanion() {
+    if (!workspace) return;
+    const currentCompanion =
+      workspace.preferences.companion ?? createDefaultCompanion(workspace.preferences.petName);
+    const pantry = Math.max(0, currentCompanion.foodInventory ?? 0);
+    if (pantry <= 0) return;
+    const nextCompanion: CompanionProfile = {
+      ...currentCompanion,
+      foodInventory: pantry - 1,
+      totalMealsFed: (currentCompanion.totalMealsFed ?? 0) + 1,
+      interactionBonusXp: Math.min(100, (currentCompanion.interactionBonusXp || 0) + 8),
+      recentEvents: [
+        {
+          id: makeId(),
+          label: `Fed ${currentCompanion.name} a snack`,
+          xpEarned: 8,
+          createdAt: new Date().toISOString(),
+        },
+        ...currentCompanion.recentEvents,
+      ].slice(0, 12),
+    };
+    handleUpdateCompanion(nextCompanion);
+    setCelebrationMessage('yum! happy crunch +8 XP');
+    setCelebrateTrigger((n) => n + 1);
+    notifySuccess(`${currentCompanion.name} loved the snack!`);
+  }
+
+  function patchPreferences(patch: Partial<WorkspaceData['preferences']>) {
+    if (!workspace) return;
+    const nextPrefs = { ...workspace.preferences, ...patch };
+    setWorkspace((prev) => (prev ? { ...prev, preferences: nextPrefs } : prev));
+    persistPreferences(storageMode, workspace.profile.id, nextPrefs).catch(() => {
+      // Errors surfaced gently only when remote write fails
+    });
+  }
+
+  function handleChangeVisualMode(mode: VisualExperienceMode) {
+    patchPreferences({ visualMode: mode });
+  }
+
+  function handleChangeFounderProfile(profile: FounderProfileType, customLabel?: string) {
+    patchPreferences({
+      founderProfile: profile,
+      ...(typeof customLabel === 'string' ? { customProfileLabel: customLabel } : {}),
+    });
+  }
+
+  function handleSelectLayout(layoutId: string) {
+    patchPreferences({ activeLayoutId: layoutId });
+  }
+
+  function handleSaveLayouts(layouts: DashboardLayoutPreset[], activeId: string) {
+    patchPreferences({ savedLayouts: layouts, activeLayoutId: activeId });
+  }
+
+  function handleUpdateSpecializedSections(sections: SpecializedSection[]) {
+    patchPreferences({ specializedSections: sections });
+  }
+
+  function handleSaveTimerPresets(presets: TimerPreset[]) {
+    patchPreferences({ timerPresets: presets });
+  }
+
+  function handleRecordFocusSession(session: FocusSessionRecord) {
+    if (!workspace) return;
+    const nextSessions = [session, ...(workspace.preferences.focusSessions ?? [])].slice(0, 200);
+    patchPreferences({ focusSessions: nextSessions });
+    triggerCompanionCelebration(`Focus session: ${session.presetName}`, 15, 'Deep work done!');
+  }
+
+  function handleSaveNotificationRules(rules: NotificationRule[]) {
+    patchPreferences({ notificationRules: rules });
+  }
+
+  function handleSaveRandomSettings(settings: RandomReminderSettings) {
+    patchPreferences({ randomReminderSettings: settings });
+  }
+
+  function handleSaveTone(tone: ReminderTone, customMessage: string) {
+    patchPreferences({ reminderTone: tone, customToneMessage: customMessage });
+  }
+
+  function handleToggleFavoriteTool(id: string) {
+    if (!workspace) return;
+    const cur = workspace.preferences.favoriteToolIds ?? [];
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    patchPreferences({ favoriteToolIds: next });
+  }
+
+  function handleToggleFavoriteGuide(id: string) {
+    if (!workspace) return;
+    const cur = workspace.preferences.favoriteGuideIds ?? [];
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    patchPreferences({ favoriteGuideIds: next });
+  }
+
   async function handleSignOut() {
     if (storageMode === 'supabase' && supabase) {
       await supabase.auth.signOut();
@@ -1045,6 +1257,7 @@ export default function App() {
     <MotionConfig reducedMotion={activeCompanion.reducedMotion ? 'always' : 'user'}>
       <AppShell
         activeTab={activeTab}
+        visualMode={activeVisualMode}
         onSelectTab={(tab) => {
           setActiveTab(tab);
           if (tab === 'more') setMoreSection('hub');
@@ -1130,6 +1343,7 @@ export default function App() {
                 onDeleteGoal={handleDeleteGoal}
                 onToggleReminder={handleToggleReminder}
                 onRenamePet={handleRenamePet}
+                onUpdateSpecializedSections={handleUpdateSpecializedSections}
               />
             )}
 
@@ -1158,6 +1372,19 @@ export default function App() {
                 onUpdatePrimeTime={handleUpdatePrimeTime}
                 onUpdateReminderSettings={handleUpdateReminderSettings}
                 onUpdateCompanion={handleUpdateCompanion}
+                onFeedCompanion={handleFeedCompanion}
+                onChangeVisualMode={handleChangeVisualMode}
+                onChangeFounderProfile={handleChangeFounderProfile}
+                onSelectLayout={handleSelectLayout}
+                onSaveLayouts={handleSaveLayouts}
+                onUpdateSpecializedSections={handleUpdateSpecializedSections}
+                onSaveTimerPresets={handleSaveTimerPresets}
+                onRecordFocusSession={handleRecordFocusSession}
+                onSaveNotificationRules={handleSaveNotificationRules}
+                onSaveRandomSettings={handleSaveRandomSettings}
+                onSaveTone={handleSaveTone}
+                onToggleFavoriteTool={handleToggleFavoriteTool}
+                onToggleFavoriteGuide={handleToggleFavoriteGuide}
                 onToggleBrowserNotifications={handleToggleBrowserNotifications}
                 onToggleBenchmarking={handleToggleBenchmarking}
                 onToggleAnalyticsConsent={handleToggleAnalyticsConsent}
@@ -1193,6 +1420,7 @@ export default function App() {
         celebrateTrigger={celebrateTrigger}
         celebrationMessage={celebrationMessage}
         onInteract={handleCompanionInteract}
+        onFeed={handleFeedCompanion}
         onTogglePause={() =>
           handleUpdateCompanion({ ...activeCompanion, paused: !activeCompanion.paused })
         }

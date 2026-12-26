@@ -3,6 +3,9 @@ export type PrimaryTab = 'home' | 'memo' | 'more';
 export type MoreSectionId =
   | 'hub'
   | 'companion'
+  | 'studio'
+  | 'timers'
+  | 'notifications'
   | 'analytics'
   | 'history'
   | 'weekly'
@@ -10,6 +13,7 @@ export type MoreSectionId =
   | 'yearly'
   | 'comparison'
   | 'games'
+  | 'alternatives'
   | 'tools'
   | 'guides'
   | 'reminders'
@@ -22,6 +26,97 @@ export type DashboardPreference =
   | 'Analytical'
   | 'Colorful and Organized'
   | 'Calendar-focused';
+
+export type VisualExperienceMode = 'glass' | 'minimal' | 'analytical' | 'garden';
+
+export type FounderProfileType =
+  | 'AI Engineer'
+  | 'Cybersecurity Learner'
+  | 'Automation Specialist'
+  | 'AI Video Creator'
+  | 'Software Developer'
+  | 'Startup Founder'
+  | 'Designer'
+  | 'Digital Marketer'
+  | 'Researcher'
+  | 'Finance Learner'
+  | 'Content Creator'
+  | 'No-code Builder'
+  | 'Generalist Founder'
+  | 'Custom Profile';
+
+export type DashboardWidgetId =
+  | 'hero_greeting'
+  | 'summary_stats'
+  | 'progress_graph'
+  | 'daily_focus'
+  | 'active_goals'
+  | 'companion_card'
+  | 'reminders_card'
+  | 'achievements_card'
+  | 'quick_timer'
+  | 'specialized_sections'
+  | 'discover_shelf'
+  | 'arcade_strip';
+
+export interface DashboardWidgetConfig {
+  id: DashboardWidgetId;
+  visible: boolean;
+  pinned: boolean;
+  size: 'normal' | 'wide';
+}
+
+export interface DashboardLayoutPreset {
+  id: string;
+  name: string;
+  accentColor: string;
+  chartStyle: 'bars' | 'line' | 'area';
+  showStreakMetric: boolean;
+  showCompletionMetric: boolean;
+  showAchievementsMetric: boolean;
+  widgets: DashboardWidgetConfig[];
+}
+
+export interface SpecializedSectionEntry {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+}
+
+export interface SpecializedSection {
+  id: string;
+  category: 'Productivity' | 'AI' | 'Cybersecurity' | 'Creative' | 'Business' | 'Automation' | 'Custom';
+  title: string;
+  description: string;
+  entries: SpecializedSectionEntry[];
+}
+
+export type TimerMode = 'countdown' | 'stopwatch' | 'pomodoro' | 'interval';
+
+export interface TimerPreset {
+  id: string;
+  name: string;
+  mode: TimerMode;
+  durationMinutes: number;
+  breakMinutes: number;
+  longBreakMinutes: number;
+  repetitions: number;
+  soundEnabled: boolean;
+  notifyEnabled: boolean;
+  color: string;
+  linkedGoalId?: string;
+  linkedProject?: string;
+}
+
+export interface FocusSessionRecord {
+  id: string;
+  presetName: string;
+  mode: TimerMode;
+  durationSeconds: number;
+  completedAt: string;
+  linkedGoalId?: string;
+}
 
 export type GraphGranularity = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
@@ -71,11 +166,48 @@ export interface CompanionProfile {
   floatingEnabled: boolean;
   reducedMotion: boolean;
   interactionBonusXp: number;
+  foodInventory?: number;
+  totalMealsFed?: number;
+  petRemindersEnabled?: boolean;
+  unlockedAnimations?: string[];
   lastInteractionAt?: string;
   recentEvents: CompanionEventRecord[];
 }
 
-export type ReminderTone = 'playful' | 'gentle' | 'direct';
+export type ReminderTone =
+  | 'playful'
+  | 'gentle'
+  | 'direct'
+  | 'friendly'
+  | 'genz'
+  | 'professional'
+  | 'motivational'
+  | 'peaceful'
+  | 'funny'
+  | 'custom';
+
+export interface RandomReminderSettings {
+  enabled: boolean;
+  eligibleDays: string[];
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  maxPerDay: number; // 1..5
+  style: ReminderTone;
+  customMessage?: string;
+}
+
+export interface NotificationRule {
+  id: string;
+  title: string;
+  message: string;
+  timeOfDay: string; // HH:MM
+  days: string[];
+  timezone: string;
+  repeat: 'daily' | 'weekdays' | 'weekly' | 'once';
+  linkedGoalId?: string;
+  tone: ReminderTone;
+  enabled: boolean;
+}
 
 export type RoleOption =
   | 'Student'
@@ -134,6 +266,8 @@ export interface OnboardingAnswers {
   currentStep: number;
   completed: boolean;
   roleDescription: RoleOption | '';
+  founderProfile?: FounderProfileType;
+  customProfileLabel?: string;
   primaryInterests: InterestOption[];
   currentlyBuilding: string;
   biggestGoals: [string, string, string];
@@ -142,12 +276,26 @@ export interface OnboardingAnswers {
   dailyReminderTime: string;
   trackingFocus: TrackOption[];
   dashboardPreference: DashboardPreference;
+  visualMode?: VisualExperienceMode;
   usefulNote: string;
   completedAt?: string;
 }
 
 export interface DashboardPreferences {
   layoutStyle: DashboardPreference;
+  visualMode?: VisualExperienceMode;
+  founderProfile?: FounderProfileType;
+  customProfileLabel?: string;
+  activeLayoutId?: string;
+  savedLayouts?: DashboardLayoutPreset[];
+  specializedSections?: SpecializedSection[];
+  timerPresets?: TimerPreset[];
+  focusSessions?: FocusSessionRecord[];
+  notificationRules?: NotificationRule[];
+  randomReminderSettings?: RandomReminderSettings;
+  customToneMessage?: string;
+  favoriteToolIds?: string[];
+  favoriteGuideIds?: string[];
   dailyReminderTime: string;
   activeGraphRange: GraphRange;
   browserNotificationsEnabled: boolean;
@@ -205,7 +353,7 @@ export interface MemoImageRecord {
   id: string;
   memoId: string;
   storagePath: string;
-  signedUrl?: string; // runtime signed URL for private bucket display (or local data URL in preview)
+  signedUrl?: string;
   altText?: string;
   createdAt: string;
 }
@@ -230,7 +378,17 @@ export interface AchievementRecord {
   createdAt: string;
 }
 
-export type GameKey = 'memory_match' | 'pattern_recognition';
+export type GameKey =
+  | 'memory_match'
+  | 'pattern_recognition'
+  | 'logic_grid'
+  | 'code_breaker'
+  | 'speed_typing'
+  | 'word_association'
+  | 'focus_quest'
+  | 'decision_simulator'
+  | 'startup_architect'
+  | 'idea_machine';
 
 export interface GameScoreRecord {
   id: string;
@@ -254,7 +412,7 @@ export type ToolCategory =
   | 'Research'
   | 'No-code Development';
 
-export type PricingClassification = 'Free' | 'Paid' | 'Freemium';
+export type PricingClassification = 'Free' | 'Paid' | 'Freemium' | 'Open-source';
 
 export interface FounderToolItem {
   id: string;
@@ -265,6 +423,10 @@ export interface FounderToolItem {
   pricing: PricingClassification;
   features: string[];
   tags: string[];
+  replaces?: string;
+  limitations?: string;
+  platforms?: string;
+  lastVerified?: string;
 }
 
 export interface AutomationGuideItem {
@@ -277,6 +439,39 @@ export interface AutomationGuideItem {
   steps: string[];
   externalLinks: { label: string; url: string }[];
   pricing: PricingClassification;
+  intro?: string;
+  whyUseIt?: string;
+  freeVsPaid?: string;
+  troubleshooting?: string[];
+  verificationStatus?: 'verified' | 'requires_verification';
+  lastVerified?: string;
+}
+
+export interface FreeAlternativeItem {
+  id: string;
+  category:
+    | 'AI'
+    | 'Video Editing'
+    | 'Design'
+    | 'Productivity'
+    | 'Automation'
+    | 'Coding'
+    | 'Research'
+    | 'Project Management'
+    | 'Marketing'
+    | 'Analytics'
+    | 'Writing'
+    | 'Collaboration'
+    | 'Website Development';
+  replaces: string;
+  name: string;
+  websiteUrl: string;
+  description: string;
+  classification: 'Free' | 'Open-source' | 'Freemium' | 'Paid';
+  features: string[];
+  limitations: string;
+  platforms: string;
+  lastVerified: string;
 }
 
 export interface WorkspaceData {

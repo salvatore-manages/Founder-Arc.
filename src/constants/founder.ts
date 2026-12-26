@@ -12,6 +12,7 @@ import {
   TrackOption,
   TypicalDayOption,
 } from '../types/founder';
+import { ALL_REMINDER_TONES } from './ecosystem';
 
 export const APP_ASSETS = {
   loginHero: '/src/assets/images/founder_arc_login_hero_1798216042764.jpg',
@@ -23,6 +24,8 @@ export const APP_ASSETS = {
 } as const;
 
 export const REMINDER_TONE_MESSAGES: Record<ReminderTone, string[]> = {
+  friendly: ALL_REMINDER_TONES.friendly.samples,
+  genz: ALL_REMINDER_TONES.genz.samples,
   playful: [
     'Bro, your goals are not going to complete themselves.',
     'Wake up, founder. We have things to build.',
@@ -37,12 +40,17 @@ export const REMINDER_TONE_MESSAGES: Record<ReminderTone, string[]> = {
     'A quick check-in to protect the work you care about.',
     'Your workspace is quiet and ready when you are.',
   ],
+  professional: ALL_REMINDER_TONES.professional.samples,
   direct: [
     'Check-in time: review your top priority and start.',
     'Open your daily list and complete one planned task.',
     'Scheduled reminder: protect your build block.',
     'Progress check: log what you shipped today.',
   ],
+  motivational: ALL_REMINDER_TONES.motivational.samples,
+  peaceful: ALL_REMINDER_TONES.peaceful.samples,
+  funny: ALL_REMINDER_TONES.funny.samples,
+  custom: ALL_REMINDER_TONES.custom.samples,
 };
 
 export const ROLE_OPTIONS: RoleOption[] = [

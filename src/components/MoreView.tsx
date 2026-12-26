@@ -10,34 +10,51 @@ import {
   Download,
   Gamepad2,
   History,
+  Layers,
   LogOut,
   Moon,
+  Palette,
   Scale,
   SlidersHorizontal,
   Sparkles,
+  Timer,
   Trash2,
   Wrench,
 } from 'lucide-react';
+import { DEFAULT_LAYOUT_PRESETS, DEFAULT_TIMER_PRESETS } from '../constants/ecosystem';
 import { DASHBOARD_PREFERENCE_OPTIONS, REMINDER_TONE_MESSAGES } from '../constants/founder';
 import {
   AutomationGuideItem,
   CompanionProfile,
+  DashboardLayoutPreset,
   DashboardPreference,
+  FocusSessionRecord,
+  FounderProfileType,
   FounderToolItem,
   GameKey,
   MoreSectionId,
+  NotificationRule,
+  RandomReminderSettings,
   ReminderRecord,
   ReminderTone,
+  SpecializedSection,
+  TimerPreset,
+  VisualExperienceMode,
   WorkspaceData,
 } from '../types/founder';
+import { normalizeVisualMode } from '../utils/ecosystemLogic';
 import { formatTime12Hour } from '../utils/founderLogic';
 import { createDefaultCompanion } from '../utils/petLogic';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
 import { CompanionCollectionView } from './CompanionCollectionView';
+import { DashboardStudio } from './DashboardStudio';
 import { AutomationGuidesView, FounderToolsDirectory } from './DirectoryViews';
+import { FreeAlternativesView } from './FreeAlternativesView';
 import { GamesView } from './GamesView';
+import { NotificationStudio } from './NotificationStudio';
 import { PWAInstallButton } from './PWAInstallBanner';
 import { ReportsSection } from './ReportsSection';
+import { TimerStudio } from './TimerStudio';
 
 interface MoreViewProps {
   workspace: WorkspaceData;
@@ -55,6 +72,19 @@ interface MoreViewProps {
     reminderTone?: ReminderTone;
   }) => void;
   onUpdateCompanion: (next: CompanionProfile) => void;
+  onFeedCompanion?: () => void;
+  onChangeVisualMode: (mode: VisualExperienceMode) => void;
+  onChangeFounderProfile: (profile: FounderProfileType, customLabel?: string) => void;
+  onSelectLayout: (layoutId: string) => void;
+  onSaveLayouts: (layouts: DashboardLayoutPreset[], activeId: string) => void;
+  onUpdateSpecializedSections: (sections: SpecializedSection[]) => void;
+  onSaveTimerPresets: (presets: TimerPreset[]) => void;
+  onRecordFocusSession: (session: FocusSessionRecord) => void;
+  onSaveNotificationRules: (rules: NotificationRule[]) => void;
+  onSaveRandomSettings: (settings: RandomReminderSettings) => void;
+  onSaveTone: (tone: ReminderTone, customMessage: string) => void;
+  onToggleFavoriteTool: (id: string) => void;
+  onToggleFavoriteGuide: (id: string) => void;
   onToggleBrowserNotifications: () => Promise<void>;
   onToggleBenchmarking: () => void;
   onToggleAnalyticsConsent: () => void;
@@ -78,9 +108,37 @@ const SECTION_CARDS: {
   tint: string;
 }[] = [
   {
+    id: 'studio',
+    title: 'Dashboard Studio',
+    description: '4 visual modes, 14 founder profiles, layouts & custom sections.',
+    icon: Palette,
+    tint: 'bg-[#ECE7F8]',
+  },
+  {
+    id: 'timers',
+    title: 'Timer Studio',
+    description: 'Pomodoro, countdown, interval, stopwatch & focus history.',
+    icon: Timer,
+    tint: 'bg-[#E4EEF7]',
+  },
+  {
+    id: 'notifications',
+    title: 'Notification Studio',
+    description: '10 reminder tones, custom rules, quiet hours & random nudges.',
+    icon: Bell,
+    tint: 'bg-[#FBF1CF]',
+  },
+  {
+    id: 'alternatives',
+    title: 'Free Alternatives',
+    description: '13 categories of free & open-source software replacements.',
+    icon: Layers,
+    tint: 'bg-[#E4F0E6]',
+  },
+  {
     id: 'companion',
     title: 'Companion',
-    description: 'Choose species, outfits, worlds, and break mode.',
+    description: 'Species, pantry feeding, animations, worlds & break mode.',
     icon: Sparkles,
     tint: 'bg-[#FBE8DA]',
   },
@@ -101,7 +159,7 @@ const SECTION_CARDS: {
   {
     id: 'guides',
     title: 'Automation Guides',
-    description: 'Beginner, intermediate, and advanced workflows.',
+    description: 'Verified Zorcha, WhatsApp, Gemini UGC & AI video guides.',
     icon: BookOpen,
     tint: 'bg-[#E4EEF7]',
   },
@@ -115,7 +173,7 @@ const SECTION_CARDS: {
   {
     id: 'games',
     title: 'Focus Arcade',
-    description: 'Memory Match and Pattern Recognition resets.',
+    description: '10 thinking, memory, typing & strategy brain breaks.',
     icon: Gamepad2,
     tint: 'bg-[#FBE8DA]',
   },
@@ -195,6 +253,19 @@ export function MoreView({
   onUpdatePrimeTime,
   onUpdateReminderSettings,
   onUpdateCompanion,
+  onFeedCompanion,
+  onChangeVisualMode,
+  onChangeFounderProfile,
+  onSelectLayout,
+  onSaveLayouts,
+  onUpdateSpecializedSections,
+  onSaveTimerPresets,
+  onRecordFocusSession,
+  onSaveNotificationRules,
+  onSaveRandomSettings,
+  onSaveTone,
+  onToggleFavoriteTool,
+  onToggleFavoriteGuide,
   onToggleBrowserNotifications,
   onToggleBenchmarking,
   onToggleAnalyticsConsent,
@@ -290,6 +361,79 @@ export function MoreView({
           <p className="text-sm text-[#4B4842]">{currentMeta?.description}</p>
         </header>
 
+        {activeSection === 'studio' && (
+          <DashboardStudio
+            visualMode={normalizeVisualMode(preferences.visualMode, preferences.layoutStyle)}
+            founderProfile={preferences.founderProfile ?? 'Generalist Founder'}
+            customProfileLabel={preferences.customProfileLabel ?? ''}
+            savedLayouts={preferences.savedLayouts ?? DEFAULT_LAYOUT_PRESETS}
+            activeLayoutId={preferences.activeLayoutId ?? DEFAULT_LAYOUT_PRESETS[0].id}
+            specializedSections={preferences.specializedSections ?? []}
+            onChangeVisualMode={onChangeVisualMode}
+            onChangeFounderProfile={onChangeFounderProfile}
+            onSelectLayout={onSelectLayout}
+            onSaveLayouts={onSaveLayouts}
+            onUpdateSpecializedSections={onUpdateSpecializedSections}
+          />
+        )}
+
+        {activeSection === 'timers' && (
+          <TimerStudio
+            presets={preferences.timerPresets ?? DEFAULT_TIMER_PRESETS}
+            sessions={preferences.focusSessions ?? []}
+            goals={workspace.goals}
+            onSavePresets={onSaveTimerPresets}
+            onRecordSession={onRecordFocusSession}
+          />
+        )}
+
+        {activeSection === 'notifications' && (
+          <NotificationStudio
+            rules={preferences.notificationRules ?? []}
+            randomSettings={
+              preferences.randomReminderSettings ?? {
+                enabled: false,
+                eligibleDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+                startTime: '09:30',
+                endTime: '18:30',
+                maxPerDay: 2,
+                style: 'friendly',
+              }
+            }
+            reminderTone={activeTone}
+            customToneMessage={preferences.customToneMessage ?? ''}
+            quietHoursStart={preferences.quietHoursStart || '22:00'}
+            quietHoursEnd={preferences.quietHoursEnd || '07:00'}
+            timezone={activeTimezone}
+            petRemindersEnabled={Boolean(companionProfile.petRemindersEnabled)}
+            browserNotificationsEnabled={preferences.browserNotificationsEnabled}
+            goals={workspace.goals}
+            onSaveRules={onSaveNotificationRules}
+            onSaveRandomSettings={onSaveRandomSettings}
+            onSaveTone={onSaveTone}
+            onSaveQuietHours={(start, end, tz) =>
+              onUpdateReminderSettings({
+                quietHoursStart: start,
+                quietHoursEnd: end,
+                reminderTimezone: tz,
+              })
+            }
+            onTogglePetReminders={(enabled) =>
+              onUpdateCompanion({ ...companionProfile, petRemindersEnabled: enabled })
+            }
+            onToggleBrowserPush={() => {
+              onToggleBrowserNotifications();
+            }}
+          />
+        )}
+
+        {activeSection === 'alternatives' && (
+          <FreeAlternativesView
+            favoriteIds={preferences.favoriteToolIds ?? []}
+            onToggleFavorite={onToggleFavoriteTool}
+          />
+        )}
+
         {activeSection === 'companion' && (
           <CompanionCollectionView
             profile={companionProfile}
@@ -298,6 +442,7 @@ export function MoreView({
             memos={workspace.memos}
             achievements={workspace.achievements}
             onUpdateProfile={onUpdateCompanion}
+            onFeed={onFeedCompanion}
           />
         )}
 
@@ -319,9 +464,21 @@ export function MoreView({
           <GamesView scores={gameScores} onSaveScore={onSaveGameScore} />
         )}
 
-        {activeSection === 'tools' && <FounderToolsDirectory tools={tools} />}
+        {activeSection === 'tools' && (
+          <FounderToolsDirectory
+            tools={tools}
+            favoriteIds={preferences.favoriteToolIds ?? []}
+            onToggleFavorite={onToggleFavoriteTool}
+          />
+        )}
 
-        {activeSection === 'guides' && <AutomationGuidesView guides={guides} />}
+        {activeSection === 'guides' && (
+          <AutomationGuidesView
+            guides={guides}
+            favoriteIds={preferences.favoriteGuideIds ?? []}
+            onToggleFavorite={onToggleFavoriteGuide}
+          />
+        )}
 
         {activeSection === 'reminders' && (
           <div className="space-y-6 max-w-2xl">

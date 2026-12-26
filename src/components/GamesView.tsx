@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Trophy } from 'lucide-react';
 import { GameKey, GameScoreRecord } from '../types/founder';
+import { ExtraGamePlayer } from './ExtraGames';
 import {
   createMemoryDeck,
   generatePatternSequence,
@@ -20,18 +21,39 @@ const PAD_COLORS = [
   { id: 3, label: 'Sand', idle: 'bg-[#F4ECDD] border-[#E0CEAE]', active: 'bg-[#8C6D3B] border-[#8C6D3B] text-white' },
 ];
 
+const ALL_GAMES: { key: GameKey; title: string; tag: string; difficulty: string }[] = [
+  { key: 'memory_match', title: 'Memory Matrix', tag: 'Recall', difficulty: 'Easy' },
+  { key: 'pattern_recognition', title: 'Pattern Detective', tag: 'Sequence', difficulty: 'Medium' },
+  { key: 'logic_grid', title: 'Logic Grid', tag: 'Deduction', difficulty: 'Medium' },
+  { key: 'code_breaker', title: 'Code Breaker', tag: 'Signals', difficulty: 'Hard' },
+  { key: 'speed_typing', title: 'Speed Typing', tag: 'Velocity', difficulty: 'Easy' },
+  { key: 'word_association', title: 'Word Association', tag: 'Concepts', difficulty: 'Easy' },
+  { key: 'focus_quest', title: 'Focus Quest', tag: 'Attention', difficulty: 'Medium' },
+  { key: 'decision_simulator', title: 'Decision Simulator', tag: 'Judgment', difficulty: 'Medium' },
+  { key: 'startup_architect', title: 'Startup Architect', tag: 'Strategy', difficulty: 'Hard' },
+  { key: 'idea_machine', title: 'Idea Machine', tag: 'Creative', difficulty: 'Open' },
+];
+
 export function GamesView({ scores, onSaveScore }: GamesViewProps) {
   const [selectedGame, setSelectedGame] = useState<GameKey>('memory_match');
 
-  const bestScores = useMemo(() => {
-    let memBest = 0;
-    let patBest = 0;
-    for (const s of scores) {
-      if (s.gameKey === 'memory_match' && s.score > memBest) memBest = s.score;
-      if (s.gameKey === 'pattern_recognition' && s.score > patBest) patBest = s.score;
+  const statsByGame = useMemo(() => {
+    const map: Record<string, { best: number; plays: number }> = {};
+    for (const g of ALL_GAMES) {
+      map[g.key] = { best: 0, plays: 0 };
     }
-    return { memory_match: memBest, pattern_recognition: patBest };
+    for (const s of scores) {
+      if (!map[s.gameKey]) map[s.gameKey] = { best: 0, plays: 0 };
+      map[s.gameKey].plays += 1;
+      if (s.score > map[s.gameKey].best) map[s.gameKey].best = s.score;
+    }
+    return map;
   }, [scores]);
+
+  const bestScores = {
+    memory_match: statsByGame.memory_match?.best ?? 0,
+    pattern_recognition: statsByGame.pattern_recognition?.best ?? 0,
+  };
 
   // ---------------- Memory Match state ----------------
   const [deck, setDeck] = useState<MemoryCard[]>(() => createMemoryDeck(101));
@@ -163,37 +185,55 @@ export function GamesView({ scores, onSaveScore }: GamesViewProps) {
 
   return (
     <div className="space-y-6">
-      {/* Game Selector */}
-      <div className="inline-flex p-1 rounded-xl bg-[#EFECE4]" role="tablist" aria-label="Select game">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={selectedGame === 'memory_match'}
-          onClick={() => setSelectedGame('memory_match')}
-          className={`min-h-[40px] px-4 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-            selectedGame === 'memory_match'
-              ? 'bg-white text-[#1A1A1A] shadow-[0_1px_2px_rgba(26,26,26,0.06)]'
-              : 'text-[#575652] hover:text-[#1A1A1A]'
-          }`}
-        >
-          Memory Match
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={selectedGame === 'pattern_recognition'}
-          onClick={() => setSelectedGame('pattern_recognition')}
-          className={`min-h-[40px] px-4 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-            selectedGame === 'pattern_recognition'
-              ? 'bg-white text-[#1A1A1A] shadow-[0_1px_2px_rgba(26,26,26,0.06)]'
-              : 'text-[#575652] hover:text-[#1A1A1A]'
-          }`}
-        >
-          Pattern Recognition
-        </button>
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6D6961]">
+          Thinking &amp; Strategy Arcade · 10 Games
+        </p>
+        <p className="text-xs text-[#524F49] mt-1">
+          Short calm brain breaks with personal bests — zero gambling, zero purchases. Total runs logged: {scores.length}.
+        </p>
       </div>
 
-      {selectedGame === 'memory_match' ? (
+      {/* 10-Game Selector Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2" role="tablist" aria-label="Select game">
+        {ALL_GAMES.map((g) => {
+          const active = selectedGame === g.key;
+          const st = statsByGame[g.key] ?? { best: 0, plays: 0 };
+          return (
+            <button
+              key={g.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSelectedGame(g.key)}
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                active
+                  ? 'bg-[#181715] text-white border-[#181715]'
+                  : 'fa-surface border-[#E2DBCF] text-[#181715] hover:border-[#CFC6B6]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1 text-[10px] uppercase tracking-wider opacity-75">
+                <span>{g.tag}</span>
+                <span>{g.difficulty}</span>
+              </div>
+              <p className="font-display font-bold text-xs sm:text-sm mt-1 truncate">{g.title}</p>
+              <p className="text-[10px] mt-1 fa-metric-num opacity-80">
+                Best: {st.best} · {st.plays}x
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedGame !== 'memory_match' && selectedGame !== 'pattern_recognition' ? (
+        <ExtraGamePlayer
+          gameKey={selectedGame}
+          bestScore={statsByGame[selectedGame]?.best ?? 0}
+          onFinish={(score, durationSeconds) => {
+            onSaveScore({ gameKey: selectedGame, score, durationSeconds }).catch(() => {});
+          }}
+        />
+      ) : selectedGame === 'memory_match' ? (
         <section className="bg-white rounded-3xl border border-[#E6E2D9] p-5 sm:p-7 space-y-5 max-w-2xl">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>

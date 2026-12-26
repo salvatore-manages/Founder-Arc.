@@ -112,6 +112,7 @@ export interface CompanionUnlockStats {
   memosCount: number;
   achievementsCount: number;
   streakDays: number;
+  totalMealsFed?: number;
 }
 
 export const COMPANION_ACCESSORIES: AccessoryMeta[] = [
@@ -182,6 +183,34 @@ export const COMPANION_ENVIRONMENTS: EnvironmentMeta[] = [
   },
 ];
 
+export interface AnimationMeta {
+  id: string;
+  label: string;
+  unlockRequirement: string;
+  checkUnlocked: (stats: CompanionUnlockStats) => boolean;
+}
+
+export const COMPANION_ANIMATIONS: AnimationMeta[] = [
+  { id: 'idle_breathe', label: 'Calm Breathing', unlockRequirement: 'Unlocked by default', checkUnlocked: () => true },
+  { id: 'happy_hop', label: 'Happy Hop', unlockRequirement: 'Complete 1 activity', checkUnlocked: (s) => s.completedActivities >= 1 },
+  { id: 'treat_crunch', label: 'Treat Crunch', unlockRequirement: 'Feed your companion once', checkUnlocked: (s) => (s.totalMealsFed ?? 0) >= 1 },
+  { id: 'tail_celebration', label: 'Victory Dance', unlockRequirement: 'Complete 3 activities or 1 goal', checkUnlocked: (s) => s.completedActivities >= 3 || s.completedGoals >= 1 },
+  { id: 'sparkle_focus', label: 'Focus Glow', unlockRequirement: 'Reach Level 3 or 3-day streak', checkUnlocked: (s) => s.level >= 3 || s.streakDays >= 3 },
+  { id: 'stargaze', label: 'Golden Stargaze', unlockRequirement: 'Reach Level 5 or 7-day streak', checkUnlocked: (s) => s.level >= 5 || s.streakDays >= 7 },
+];
+
+export function computeEarnedFood(params: {
+  completedActivities: number;
+  completedGoals: number;
+  memosCount: number;
+  achievementsCount: number;
+  focusSessionsCount?: number;
+}): number {
+  const focus = params.focusSessionsCount ?? 0;
+  // Starter welcome basket of 2 snacks + earned strictly from real actions
+  return 2 + params.completedActivities + params.completedGoals * 3 + Math.floor(params.memosCount / 2) + params.achievementsCount * 2 + focus;
+}
+
 export function createDefaultCompanion(legacyName?: string): CompanionProfile {
   return {
     name: (legacyName ?? '').trim().slice(0, 20) || DEFAULT_PET_NAME,
@@ -192,6 +221,10 @@ export function createDefaultCompanion(legacyName?: string): CompanionProfile {
     floatingEnabled: true,
     reducedMotion: false,
     interactionBonusXp: 0,
+    foodInventory: 2,
+    totalMealsFed: 0,
+    petRemindersEnabled: false,
+    unlockedAnimations: ['idle_breathe'],
     recentEvents: [],
   };
 }
@@ -253,6 +286,11 @@ export interface CompanionStatus {
   streakDays: number;
   unlockedAccessories: CompanionAccessoryId[];
   unlockedEnvironments: CompanionEnvironmentId[];
+  unlockedAnimations: string[];
+  foodInventory: number;
+  totalMealsFed: number;
+  petRemindersEnabled: boolean;
+  speechBubbles: string[];
   stageLabel: string;
   isPaused: boolean;
 }
@@ -332,6 +370,20 @@ export function computeCompanionStatus(params: {
 
   const daysSince = latestCompletedDate ? diffDays(latestCompletedDate, today) : null;
 
+  const totalMealsFed = Math.max(0, profile.totalMealsFed ?? 0);
+  const foodInventory = Math.max(
+    0,
+    typeof profile.foodInventory === 'number'
+      ? profile.foodInventory
+      : Math.max(0, computeEarnedFood({
+          completedActivities: completed.length,
+          completedGoals: completedGoalsCount,
+          memosCount: memos.length,
+          achievementsCount: achievements.length,
+        }) - totalMealsFed)
+  );
+  const petRemindersEnabled = Boolean(profile.petRemindersEnabled);
+
   const unlockStats: CompanionUnlockStats = {
     level,
     completedActivities: completed.length,
@@ -339,6 +391,7 @@ export function computeCompanionStatus(params: {
     memosCount: memos.length,
     achievementsCount: achievements.length,
     streakDays,
+    totalMealsFed,
   };
 
   const unlockedAccessories = COMPANION_ACCESSORIES.filter((a) => a.checkUnlocked(unlockStats)).map(
@@ -347,6 +400,18 @@ export function computeCompanionStatus(params: {
   const unlockedEnvironments = COMPANION_ENVIRONMENTS.filter((e) =>
     e.checkUnlocked(unlockStats)
   ).map((e) => e.id);
+  const unlockedAnimations = COMPANION_ANIMATIONS.filter((anim) =>
+    anim.checkUnlocked(unlockStats)
+  ).map((anim) => anim.id);
+
+  const speechBubbles = [
+    ...species.greetings,
+    foodInventory > 0
+      ? `smells like ${foodInventory} snack${foodInventory === 1 ? '' : 's'} in the pantry!`
+      : 'check off a task to earn a snack together.',
+    streakDays > 1 ? `${streakDays} days in a row — steady rhythm!` : 'one tiny task beats zero every time.',
+    completedGoalsCount > 0 ? `${completedGoalsCount} goal${completedGoalsCount === 1 ? '' : 's'} shipped so far!` : 'big things start with one square.',
+  ];
 
   const stageLabel =
     level >= 8 ? 'Seasoned guide' : level >= 5 ? 'Steady builder' : level >= 3 ? 'Rising spark' : 'Fresh companion';
@@ -372,6 +437,11 @@ export function computeCompanionStatus(params: {
       streakDays,
       unlockedAccessories,
       unlockedEnvironments,
+      unlockedAnimations,
+      foodInventory,
+      totalMealsFed,
+      petRemindersEnabled,
+      speechBubbles: [`resting gently while you recharge.`, ...species.greetings],
       stageLabel,
       isPaused: true,
     };
@@ -429,6 +499,7 @@ export function computeCompanionStatus(params: {
     message = `${name} is taking a quiet recharge while you’re away. Complete any small step to wake right up.`;
   }
 
+  const mealBonus = Math.min(18, totalMealsFed * 3);
   return {
     name,
     species: profile.species,
@@ -437,8 +508,8 @@ export function computeCompanionStatus(params: {
     xpIntoLevel: remaining,
     xpForNextLevel: needed,
     levelProgressPct,
-    happiness,
-    energy,
+    happiness: Math.min(100, happiness + mealBonus),
+    energy: Math.min(100, energy + Math.floor(mealBonus * 0.7)),
     state,
     statusLabel,
     message,
@@ -448,6 +519,11 @@ export function computeCompanionStatus(params: {
     streakDays,
     unlockedAccessories,
     unlockedEnvironments,
+    unlockedAnimations,
+    foodInventory,
+    totalMealsFed,
+    petRemindersEnabled,
+    speechBubbles,
     stageLabel,
     isPaused: false,
   };

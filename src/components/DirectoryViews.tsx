@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowUpRight, ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ChevronUp, Heart, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { APP_ASSETS, TOOL_CATEGORIES } from '../constants/founder';
 import {
   AutomationGuideItem,
@@ -12,9 +12,11 @@ import { SafeImage } from './SafeImage';
 
 interface ToolsDirectoryProps {
   tools: FounderToolItem[];
+  favoriteIds?: string[];
+  onToggleFavorite?: (id: string) => void;
 }
 
-export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
+export function FounderToolsDirectory({ tools, favoriteIds = [], onToggleFavorite }: ToolsDirectoryProps) {
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [pricingFilter, setPricingFilter] = useState<'all' | PricingClassification>('all');
@@ -103,6 +105,7 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
         >
           <option value="all">Any pricing</option>
           <option value="Free">Free</option>
+          <option value="Open-source">Open-source</option>
           <option value="Freemium">Freemium</option>
           <option value="Paid">Paid</option>
         </select>
@@ -131,15 +134,29 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
                         {tool.category} · {tool.pricing}
                       </p>
                     </div>
-                    <a
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Visit ${tool.name} official website`}
-                      className="min-h-[36px] min-w-[36px] rounded-xl hover:bg-[#EFECE4] flex items-center justify-center text-[#57544D] shrink-0"
-                    >
-                      <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                    </a>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {onToggleFavorite && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleFavorite(tool.id)}
+                          aria-label={favoriteIds.includes(tool.id) ? `Remove ${tool.name} from favorites` : `Save ${tool.name}`}
+                          className={`min-h-[36px] min-w-[36px] rounded-xl flex items-center justify-center cursor-pointer ${
+                            favoriteIds.includes(tool.id) ? 'text-[#96411C] bg-[#FBE8DA]' : 'text-[#6D6961] hover:bg-[#EFECE4]'
+                          }`}
+                        >
+                          <Heart className={`w-4 h-4 ${favoriteIds.includes(tool.id) ? 'fill-current' : ''}`} />
+                        </button>
+                      )}
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Visit ${tool.name} official website`}
+                        className="min-h-[36px] min-w-[36px] rounded-xl hover:bg-[#EFECE4] flex items-center justify-center text-[#57544D]"
+                      >
+                        <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+                      </a>
+                    </div>
                   </div>
                   <p className="text-sm text-[#3F3D37] leading-relaxed">{tool.description}</p>
                   {tool.features.length > 0 && (
@@ -164,9 +181,11 @@ export function FounderToolsDirectory({ tools }: ToolsDirectoryProps) {
 
 interface AutomationGuidesProps {
   guides: AutomationGuideItem[];
+  favoriteIds?: string[];
+  onToggleFavorite?: (id: string) => void;
 }
 
-export function AutomationGuidesView({ guides }: AutomationGuidesProps) {
+export function AutomationGuidesView({ guides, favoriteIds = [], onToggleFavorite }: AutomationGuidesProps) {
   const [expandedId, setExpandedId] = useState<string | null>(guides[0]?.id ?? null);
   const [difficultyFilter, setDifficultyFilter] = useState<
     'all' | 'Beginner' | 'Intermediate' | 'Advanced'
@@ -210,30 +229,60 @@ export function AutomationGuidesView({ guides }: AutomationGuidesProps) {
             const expanded = expandedId === guide.id;
             return (
               <article key={guide.id} className="overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setExpandedId(expanded ? null : guide.id)}
-                  aria-expanded={expanded}
-                  className="w-full py-5 px-2 flex items-start justify-between gap-4 text-left hover:bg-[#FBF8F1]/60 transition-colors rounded-xl"
-                >
-                  <div className="space-y-1">
-                    <h3 className="font-display text-lg font-bold text-[#181715]">
-                      {guide.title}
-                    </h3>
+                <div className="w-full py-5 px-2 flex items-start justify-between gap-4 hover:bg-[#FBF8F1]/60 transition-colors rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(expanded ? null : guide.id)}
+                    aria-expanded={expanded}
+                    className="flex-1 text-left space-y-1 cursor-pointer"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-lg font-bold text-[#181715]">
+                        {guide.title}
+                      </h3>
+                      {guide.verificationStatus === 'verified' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E4F0E6] text-[#275435]">
+                          <ShieldCheck className="w-3 h-3" /> Verified {guide.lastVerified ?? ''}
+                        </span>
+                      )}
+                      {guide.verificationStatus === 'requires_verification' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FBF1CF] text-[#6E5218]">
+                          <ShieldAlert className="w-3 h-3" /> Requires verification
+                        </span>
+                      )}
+                    </div>
                     <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#6D6960]">
                       {guide.category} · {guide.difficulty} · {guide.pricing}
                     </p>
                     <p className="text-sm text-[#3F3D37] leading-relaxed pt-1">{guide.summary}</p>
+                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {onToggleFavorite && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleFavorite(guide.id)}
+                        aria-label={favoriteIds.includes(guide.id) ? `Remove ${guide.title} from favorites` : `Save ${guide.title}`}
+                        className={`p-2 rounded-xl cursor-pointer ${
+                          favoriteIds.includes(guide.id) ? 'text-[#96411C] bg-[#FBE8DA]' : 'text-[#6D6961] hover:bg-[#EFECE4]'
+                        }`}
+                      >
+                        <Heart className={`w-4 h-4 ${favoriteIds.includes(guide.id) ? 'fill-current' : ''}`} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(expanded ? null : guide.id)}
+                      aria-label={expanded ? 'Collapse guide' : 'Expand guide'}
+                      className="p-2 text-[#66625A] cursor-pointer"
+                    >
+                      {expanded ? (
+                        <ChevronUp className="w-5 h-5" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="w-5 h-5" aria-hidden="true" />
+                      )}
+                    </button>
                   </div>
-                  {expanded ? (
-                    <ChevronUp className="w-5 h-5 text-[#66625A] shrink-0 mt-1" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown
-                      className="w-5 h-5 text-[#66625A] shrink-0 mt-1"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
+                </div>
 
                 <AnimatePresence initial={false}>
                   {expanded && (
@@ -246,6 +295,29 @@ export function AutomationGuidesView({ guides }: AutomationGuidesProps) {
                     >
                       <div className="px-2 pb-6 pt-2 space-y-4">
                         <div className="rounded-2xl bg-[#FBF8F1] border border-[#181715]/10 p-4 space-y-4">
+                          {guide.intro && (
+                            <p className="text-sm text-[#35332E] leading-relaxed">{guide.intro}</p>
+                          )}
+                          {guide.whyUseIt && (
+                            <div>
+                              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#6D6960] mb-1">
+                                Why founders use it
+                              </p>
+                              <p className="text-sm text-[#35332E] leading-relaxed">{guide.whyUseIt}</p>
+                            </div>
+                          )}
+                          {guide.freeVsPaid && (
+                            <div className={`p-3 rounded-xl border text-xs leading-relaxed ${
+                              guide.verificationStatus === 'requires_verification'
+                                ? 'bg-[#FBF1CF]/60 border-[#E4C977] text-[#5C4412]'
+                                : 'bg-white border-[#E2DBCF] text-[#35332E]'
+                            }`}>
+                              <strong className="block mb-0.5 uppercase tracking-wide text-[10px]">
+                                Free vs Paid &amp; Verification Limits
+                              </strong>
+                              {guide.freeVsPaid}
+                            </div>
+                          )}
                           <div>
                             <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#6D6960] mb-1">
                               Tools required
@@ -264,6 +336,18 @@ export function AutomationGuidesView({ guides }: AutomationGuidesProps) {
                               ))}
                             </ol>
                           </div>
+                          {guide.troubleshooting && guide.troubleshooting.length > 0 && (
+                            <div className="space-y-1.5 pt-1 border-t border-[#E2DBCF]">
+                              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#6D6960]">
+                                Troubleshooting &amp; notes
+                              </p>
+                              <ul className="space-y-1 text-xs text-[#524F49]">
+                                {guide.troubleshooting.map((tip, i) => (
+                                  <li key={i}>· {tip}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                           {guide.externalLinks.length > 0 && (
                             <div className="flex flex-wrap gap-3 pt-1">
                               {guide.externalLinks.map((link) =>

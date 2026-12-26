@@ -409,7 +409,7 @@ export function computeAnalyticsOverview(
   activities: ActivityRecord[],
   goals: UserGoal[],
   achievements: AchievementRecord[],
-  gameScores: { gameKey: 'memory_match' | 'pattern_recognition'; score: number }[],
+  gameScores: { gameKey: string; score: number }[],
   ref: Date = new Date()
 ): AnalyticsOverview {
   const completedItems = activities.filter((a) => a.completed);
