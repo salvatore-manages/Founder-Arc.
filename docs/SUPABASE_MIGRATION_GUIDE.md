@@ -6,12 +6,14 @@ Target project: **FOUNDO** (`lizsnejjlxneqlwfixrr`, `ap-south-1`).
 Open the **Supabase Dashboard → SQL Editor** and run these files in order:
 1. `supabase/migrations/20261226_founder_arc_complete.sql`
 2. `supabase/migrations/20261226_founder_ecosystem.sql`
+3. `supabase/migrations/20261227_dive_ecosystem.sql`
 
-Both migrations are strictly non-destructive (no drops or truncates, existing users/records preserved):
+All three migrations are strictly non-destructive (no drops or truncates, existing users/records preserved):
 - Migration 1 creates `companions`, `push_subscriptions`, `notification_delivery_logs`, indexes, triggers, and verifies RLS on existing tables.
 - Migration 2 extends `companions` (`food_inventory`, `total_meals_fed`, `pet_reminders_enabled`, `unlocked_animations`), creates `custom_timer_presets`, `focus_sessions`, `custom_notification_rules`, `dashboard_layouts`, `user_tool_favorites`, `user_guide_favorites`, and `game_progress` with strict `auth.uid() = user_id` RLS, and adds CMS metadata fields (`is_published`, `replaces`, `limitations`, `platforms`, `last_verified`, `verification_status`) to `founder_tools` and `automation_guides`.
+- Migration 3 adds **DIVE**: `public_profiles`, `founder_projects`, `leaderboard_entries`, `leaderboard_events`, `dive_reports`, safe RPCs (`get_dive_profile_by_username`, `get_dive_projects_by_username`, trusted `refresh_my_leaderboard_score`), and a separate public asset bucket (`dive-public-assets`, 5 MB max, JPEG/PNG/WebP/GIF, per-user folder RLS) isolated from the private `memo-images` bucket. Zero realtime subscriptions or paid APIs are introduced.
 
-*(Note: Until you run these migrations, ecosystem settings, companion food/animations, timers, notifications, and favorites persist seamlessly inside `dashboard_preferences.preferences` with no data loss.)*
+*(Note: Until you run these migrations, ecosystem settings, companion food/animations, timers, notifications, favorites, and your DIVE profile draft persist safely on-device with no data loss.)*
 
 ## 2. Complete Google OAuth Setup (Required External Step)
 The app already uses PKCE (`flowType: 'pkce'`) and an explicit `/auth/callback` handler with non-duplicating profile creation. Live check confirmed Google OAuth is **enabled** on FOUNDO, **but `Site URL` is not configured yet**.

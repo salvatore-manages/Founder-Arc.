@@ -8,10 +8,13 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { AppShell } from './components/AppShell';
 import { AuthLanding } from './components/AuthLanding';
+import { DiveView } from './components/DiveView';
 import { FloatingCompanion } from './components/FloatingCompanion';
 import { HomeDashboard } from './components/HomeDashboard';
+import { LeaderboardView } from './components/LeaderboardView';
 import { MemoView } from './components/MemoView';
 import { MoreView } from './components/MoreView';
+import { MyProfileView } from './components/MyProfileView';
 import { OnboardingSurvey } from './components/OnboardingSurvey';
 import { ActiveModalType, QuickActionModals } from './components/QuickActionModals';
 import {
@@ -106,6 +109,14 @@ export default function App() {
   const firedRemindersRef = useRef<Set<string>>(new Set());
 
   const [activeTab, setActiveTab] = useState<PrimaryTab>('home');
+  const [diveInitialUsername, setDiveInitialUsername] = useState<string | null>(() => {
+    try {
+      const param = new URLSearchParams(window.location.search).get('dive');
+      return param ? param.trim() : null;
+    } catch {
+      return null;
+    }
+  });
   const [moreSection, setMoreSection] = useState<MoreSectionId>('hub');
   const [editingOnboarding, setEditingOnboarding] = useState(false);
   const [isSavingOnboarding, setIsSavingOnboarding] = useState(false);
@@ -164,6 +175,13 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-visual-mode', activeVisualMode);
   }, [activeVisualMode]);
+
+  // Open DIVE automatically when a shared ?dive=<username> link is visited
+  useEffect(() => {
+    if (diveInitialUsername && workspace?.onboarding.completed) {
+      setActiveTab('dive');
+    }
+  }, [diveInitialUsername, workspace?.onboarding.completed]);
 
   // Sync privacy analytics consent flag (off by default)
   useEffect(() => {
@@ -1354,6 +1372,45 @@ export default function App() {
                 onToggleFavorite={handleToggleFavoriteMemo}
                 onDeleteMemo={handleDeleteMemo}
                 onOpenAddAchievement={() => setActiveModal({ kind: 'achievement' })}
+              />
+            )}
+
+            {activeTab === 'dive' && (
+              <DiveView
+                storageMode={storageMode}
+                currentUserId={workspace.profile.id}
+                onOpenMyProfile={() => setActiveTab('profile')}
+                initialUsername={diveInitialUsername}
+                onClearInitialUsername={() => {
+                  setDiveInitialUsername(null);
+                  try {
+                    const url = new URL(window.location.href);
+                    if (url.searchParams.has('dive')) {
+                      url.searchParams.delete('dive');
+                      window.history.replaceState({}, document.title, url.pathname + url.search);
+                    }
+                  } catch {
+                    // Ignore history API issues
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'leaderboard' && (
+              <LeaderboardView
+                storageMode={storageMode}
+                workspace={workspace}
+                onOpenMyProfile={() => setActiveTab('profile')}
+                onNotify={notifySuccess}
+              />
+            )}
+
+            {activeTab === 'profile' && (
+              <MyProfileView
+                storageMode={storageMode}
+                user={workspace.profile}
+                achievements={workspace.achievements}
+                onNotify={notifySuccess}
               />
             )}
 

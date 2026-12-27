@@ -1,4 +1,4 @@
-export type PrimaryTab = 'home' | 'memo' | 'more';
+export type PrimaryTab = 'home' | 'memo' | 'dive' | 'leaderboard' | 'profile' | 'more';
 
 export type MoreSectionId =
   | 'hub'
